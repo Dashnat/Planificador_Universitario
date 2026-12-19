@@ -79,6 +79,40 @@ export async function leerPerfil(fb, uid) {
   } catch (e) { throw aCloudError(e); }
 }
 
+/* Lectura del perfil pidiendo el SERVIDOR (si el SDK lo ofrece): sirve para comprobar qué quedó realmente guardado tras una respuesta que no llegó.
+ * Sin conexión devuelve lo que haya en la copia del SDK (o falla): nunca se toma como prueba de que algo NO llegó. */
+export async function leerPerfilServidor(fb, uid) {
+  const id = uidActivo(fb, uid);
+  const F = fb.mods.fs;
+  try {
+    const s = await (typeof F.getDocFromServer === 'function' ? F.getDocFromServer(F.doc(fb.db, 'users', id)) : F.getDoc(F.doc(fb.db, 'users', id)));
+    return s.exists() ? s.data() : null;
+  } catch (e) { throw aCloudError(e); }
+}
+
+/* Interruptor de la sincronización dentro del perfil (preferences.sincronizacion = {activa, desde}).
+ * Se escribe con una TRANSACCIÓN, no con updateDoc, a propósito:
+ *  · una transacción solo termina si el servidor la confirma y, sin conexión, FALLA sin dejar nada en cola; un updateDoc sin conexión queda en la
+ *    cola del SDK y puede llegar minutos después, cuando la persona ya vio «no se pudo» (o ya cambió de cuenta) y activar/apagar de golpe;
+ *  · lee «preferences» en el mismo acto, así que nunca pisa carrera, pensum ni universidad con una copia vieja.
+ * `desde` es la marca de este intento: permite reconocer, si el servidor responde tarde, que lo guardado es justo este intento. */
+export async function fijarSincronizacion(fb, uid, activa, desde) {
+  const id = uidActivo(fb, uid);
+  const F = fb.mods.fs;
+  if (typeof F.runTransaction !== 'function') throw new CloudError('sin-servicio', 'La cuenta no está disponible en este momento.');
+  const ref = F.doc(fb.db, 'users', id);
+  try {
+    return await F.runTransaction(fb.db, async tx => {
+      const s = await tx.get(ref);
+      if (!s.exists()) throw new CloudError('not-found', 'Tu perfil todavía no existe en la nube.');
+      const previas = s.data() && s.data().preferences && typeof s.data().preferences === 'object' ? s.data().preferences : {};
+      const preferences = limpiarParaFirestore({ ...previas, sincronizacion: { activa: !!activa, desde: Number(desde) || Date.now() } });
+      tx.update(ref, { preferences, updatedAt: F.serverTimestamp() });
+      return { preferences };
+    });
+  } catch (e) { throw aCloudError(e); }
+}
+
 export async function crearPerfil(fb, usuario, semilla) {
   const id = uidActivo(fb, usuario && usuario.uid);
   const F = fb.mods.fs;

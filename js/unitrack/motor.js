@@ -156,7 +156,7 @@ export function crearMotor({ sombra, nube, local, dispositivo, ahora = () => Dat
         return informe;
       }
       const t = ahora();
-      const plan = planificarRonda({ local: L, sombra: S, cambiosRemotos: leidos.cambios, primera, tocados: meta.tocados, ahora: t, dispositivo, resoluciones: opciones.resoluciones, permitirBorradoMasivo: !!opciones.confirmado, restaurar: !!opciones.restaurar, nubePrimero: !!opciones.nubePrimero, errores: meta.errores });
+      const plan = planificarRonda({ local: L, sombra: S, cambiosRemotos: leidos.cambios, primera, tocados: meta.tocados, ahora: t, dispositivo, resoluciones: opciones.resoluciones, permitirBorradoMasivo: !!opciones.confirmado, restaurar: !!opciones.restaurar, nubePrimero: !!opciones.nubePrimero, errores: opciones.sinEspera ? {} : meta.errores }); // sinEspera: la persona pidió reintentar ya (botón o vuelta de la conexión): se ignora la espera por registro
       informe.plan = plan;
       if (plan.necesitaConfirmacion && !opciones.confirmado) { informe.ok = false; informe.requiereConfirmacion = true; informe.motivo = plan.motivo; return informe; }
 

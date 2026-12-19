@@ -125,7 +125,7 @@ function emitir(o, local) {
   setTimeout(() => { if (oyentes.includes(o)) o.alDato(snap); }, 0); // asíncrono, como el real
 }
 function notificar(ruta, local) {
-  if (S.opts.offline) return; // sin red nadie se entera; al volver (reconectar) cada oyente recibe lo último
+  if (S.opts.offline || S.opts.silenciarEscuchas) return; // sin red (o con la escucha caída) nadie se entera; al volver (reconectar) cada oyente recibe lo último
   for (const o of oyentes.slice()) {
     if (o.col ? ruta.startsWith(o.ruta + '/') && ruta.split('/').length === o.ruta.split('/').length + 1 : o.ruta === ruta) emitir(o, local);
   }
@@ -162,7 +162,7 @@ S.simularRemoto = (ruta, cambios) => {
 };
 S.reconectar = () => { for (const o of oyentes.slice()) emitir(o, false); };
 S.escuchasAbiertasAhora = () => oyentes.length;
-S.alReiniciar = () => { oyentes.length = 0; S.escuchasAbiertas = 0; };
+S.alReiniciar = () => { oyentes.length = 0; S.escuchasAbiertas = 0; compuertas.length = 0; };
 
 export const deleteField = () => BORRAR_CAMPO;
 const BORRAR_CAMPO = { __deleteField: true };
@@ -185,6 +185,34 @@ export async function updateDoc(ref, cambios) {
   fs[ref.ruta] = nuevoDoc; guardar('fs', fs);
   notificar(ref.ruta, true); notificar(ref.ruta, false);
 }
+
+/* Compuertas para probar respuestas lentas o tardías (solo en pruebas). Con S.opts.retenerCommit el «commit» de una transacción espera: aún no llegó
+ * al servidor. Con S.opts.retenerRespuesta el commit SÍ se aplica pero la respuesta no vuelve (se perdió o tarda). S.liberar() las suelta. */
+const compuertas = [];
+const esperarCompuerta = nombre => (S.opts[nombre] ? new Promise(res => compuertas.push({ nombre, res })) : null);
+/* S.liberar() suelta todas; S.liberar('retenerLectura') solo las de esa compuerta. */
+S.liberar = nombre => { for (const c of compuertas.slice()) if (!nombre || c.nombre === nombre) { compuertas.splice(compuertas.indexOf(c), 1); c.res(); } };
+S.compuertasAbiertas = nombre => compuertas.filter(c => !nombre || c.nombre === nombre).length;
+
+/* Transacción: igual que la real, solo termina si el «servidor» la confirma y sin conexión FALLA sin dejar nada en cola (a diferencia de updateDoc/setDoc
+ * del SDK real, que sin conexión se encolan y llegan después). Las reglas se evalúan al hacer el commit, con la sesión de ESE momento. */
+export async function runTransaction(db, fn) {
+  if (S.opts.offline) throw error('unavailable');
+  const ops = [];
+  const tx = {
+    get: ref => getDoc(ref),
+    update(ref, cambios) { ops.push({ tipo: 'update', ref, cambios }); return tx; },
+    set(ref, datos) { ops.push({ tipo: 'set', ref, datos }); return tx; },
+  };
+  const resultado = await fn(tx);
+  const espera = esperarCompuerta('retenerCommit'); if (espera) await espera;
+  if (S.opts.offline) throw error('unavailable');   // la conexión se cayó mientras esperaba: el commit nunca llegó
+  for (const o of ops) { if (o.tipo === 'update') await updateDoc(o.ref, o.cambios); else await setDoc(o.ref, o.datos); }
+  const respuesta = esperarCompuerta('retenerRespuesta'); if (respuesta) await respuesta;
+  return resultado;
+}
+/* Lectura «del servidor»; con S.opts.retenerLectura la respuesta tarda: ya se leyó, pero el resultado no vuelve hasta S.liberar('retenerLectura'). */
+export async function getDocFromServer(ref) { const r = await getDoc(ref); const espera = esperarCompuerta('retenerLectura'); if (espera) await espera; return r; }
 
 export async function deleteDoc(ref) {
   const fs = almacen(), antes = fs[ref.ruta];

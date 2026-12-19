@@ -223,6 +223,71 @@ class SyncFase1(Ayudas):
         self.assertEqual(json.loads(self.ls(p, KEY))['subjects'], antes['subjects'])
         self.assertEqual(p.errores, [])
 
+    def aviso_visible(self, p, patron):
+        p.wait_for_function('r => { const a = document.querySelector("#sy-seccion .cu-aviso"); return !!a && !a.hidden && new RegExp(r).test(a.textContent); }', arg=patron)
+
+    def test_activar_con_la_cuenta_fallando_no_deja_nada_encendido_y_se_puede_reintentar(self):
+        """El perfil de la cuenta no se puede guardar (permisos o red): la casilla vuelve a «apagada», no se sube nada y se dice por qué."""
+        for modo in ('denyFirestore', 'offline'):
+            with self.subTest(modo=modo):
+                p = self.abrir(SEED)
+                uid = self.cuenta(p)
+                self.elegir_pensum(p, 'pen-arq-1')
+                self.ir_cuenta(p)
+                p.evaluate('m => { window.__FAKE_FB__.opts[m] = true; }', modo)
+                p.click('#sy-beta')                                                 # la interfaz la devuelve a apagada: por eso click y no check
+                self.aviso_visible(p, 'NO se activó')
+                self.assertFalse(p.is_checked('#sy-beta'), 'la casilla volvió a apagada')
+                self.assertTrue(p.evaluate('() => document.querySelector("#sy-cuerpo").hidden'))
+                self.assertFalse(json.loads(self.ls(p, BETA) or '{}').get(uid), 'el interruptor local no quedó encendido')
+                self.assertEqual(self.docs(p, uid, 'subjects'), {}, 'no se subió nada')
+                self.assertNotIn('sincronizacion', self.perfil_nube(p).get('preferences', {}))
+                self.assertEqual(len(self.S(p)['subjects']), len(json.loads(self.ls(p, KEY))['subjects']))
+                p.evaluate('m => { window.__FAKE_FB__.opts[m] = false; }', modo)    # vuelve la red / los permisos
+                p.check('#sy-beta')                                                  # reintento
+                self.esperar_estado(p, 'sincronizado')
+                self.assertTrue(json.loads(self.ls(p, BETA) or '{}').get(uid))
+                self.assertTrue(self.perfil_nube(p)['preferences']['sincronizacion']['activa'])
+
+    def test_apagar_con_la_cuenta_fallando_sigue_activada_en_los_dos_lados_y_se_puede_reintentar(self):
+        a, uid = self.configurar_dispositivo_a()
+        docs = self.docs(a, uid, 'subjects')
+        a.evaluate('() => { window.__FAKE_FB__.opts.offline = true; }')
+        a.click('#sy-beta')                                                           # la interfaz la deja marcada: por eso click y no uncheck
+        self.aviso_visible(a, 'sigue ACTIVADA')
+        self.assertTrue(a.is_checked('#sy-beta'), 'la casilla sigue marcada')
+        self.assertFalse(a.evaluate('() => document.querySelector("#sy-cuerpo").hidden'))
+        self.assertTrue(json.loads(self.ls(a, BETA) or '{}').get(uid), 'el interruptor local sigue encendido')
+        self.assertTrue(self.perfil_nube(a)['preferences']['sincronizacion']['activa'], 'y la cuenta también')
+        a.evaluate('() => { window.__FAKE_FB__.opts.offline = false; }')
+        a.uncheck('#sy-beta')                                                         # reintento
+        a.wait_for_function('() => document.querySelector("#sy-cuerpo").hidden')
+        a.wait_for_function("([k, u]) => !JSON.parse(localStorage.getItem(k) || '{}')[u]", arg=[BETA, uid])
+        self.assertFalse(self.perfil_nube(a)['preferences']['sincronizacion']['activa'])
+        self.assertEqual(self.docs(a, uid, 'subjects'), docs, 'la nube no se tocó')
+        self.assertEqual(len(self.S(a)['subjects']), 1)
+
+    def test_activar_con_la_nube_lenta_no_activa_nada_y_si_llega_tarde_la_casilla_y_el_dispositivo_lo_siguen(self):
+        """La cuenta tarda más de la cuenta en responder (≈15 s): se dice «sin confirmar», la casilla queda apagada y NADA cambia solo. Si el cambio
+        llega después, el dispositivo lo sigue: casilla marcada, interruptor local encendido y sincroniza. (Simulado: el commit lo retiene el Firebase falso.)"""
+        p = self.abrir(SEED)
+        uid = self.cuenta(p)
+        self.elegir_pensum(p, 'pen-arq-1')
+        self.ir_cuenta(p)
+        p.evaluate('() => { window.__FAKE_FB__.opts.retenerCommit = true; }')
+        p.click('#sy-beta')
+        p.wait_for_function('r => { const a = document.querySelector("#sy-seccion .cu-aviso"); return !!a && !a.hidden && new RegExp(r).test(a.textContent); }', arg='NO se activó nada por ahora', timeout=40000)
+        self.assertFalse(p.is_checked('#sy-beta'), 'la casilla quedó apagada')
+        self.assertFalse(json.loads(self.ls(p, BETA) or '{}').get(uid), 'y el interruptor local también')
+        self.assertEqual(self.docs(p, uid, 'subjects'), {}, 'no se subió nada')
+        p.wait_for_timeout(1500)
+        self.assertFalse(p.is_checked('#sy-beta'), 'mientras no llegue, nada cambia solo')
+        p.evaluate('() => { const f = window.__FAKE_FB__; f.opts.retenerCommit = false; f.liberar(); }')     # llega la respuesta tardía
+        p.wait_for_function("([k, u]) => !!JSON.parse(localStorage.getItem(k) || '{}')[u]", arg=[BETA, uid])
+        self.esperar_estado(p, 'sincronizado')
+        self.assertTrue(p.is_checked('#sy-beta'), 'la casilla se marcó sola')
+        self.assertTrue(self.perfil_nube(p)['preferences']['sincronizacion']['activa'])
+
     # ---------- primer inicio de sesión en otro dispositivo ----------
     def test_dispositivo_nuevo_recupera_todo_sin_repetir_el_asistente(self):
         a, uid = self.configurar_dispositivo_a()
@@ -281,7 +346,8 @@ class SyncFase1(Ayudas):
         # los datos locales del navegador se perdieron pero la sesión (y la pista de la cuenta) siguen
         b = self.abrir(None, nube=self.nube_de(a), extra={base.CUENTA: self.ls(a, base.CUENTA)}, hash_='?welcome#inicio', esperar_nube=False)
         b.evaluate("() => { window.__wz = false; new MutationObserver(() => { if (document.getElementById('wz')) window.__wz = true; }).observe(document.body, { childList: true }); }")
-        b.wait_for_function('() => (JSON.parse(localStorage.getItem("%s") || "{}").subjects || []).length === 1' % KEY, timeout=30000)
+        # «recuperado» = los datos ya llegaron Y la recuperación terminó (ob=1 se marca al final; esperar solo las materias es una carrera con ese último paso)
+        b.wait_for_function('() => { const s = JSON.parse(localStorage.getItem("%s") || "{}"); return (s.subjects || []).length === 1 && (s.settings || {}).ob === 1; }' % KEY, timeout=30000)
         self.assertFalse(b.evaluate('() => window.__wz'), 'el asistente nunca apareció')
         self.assertEqual(self.S(b)['pensum']['lib'], {'c': 'car-arq', 'p': 'pen-arq-1'})
         self.assertEqual(self.S(b)['settings']['ob'], 1)

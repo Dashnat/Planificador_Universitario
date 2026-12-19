@@ -140,13 +140,16 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
     if (cuerpo) cuerpo.hidden = e.estado === 'desactivado';
     if (rev) rev.hidden = !e.decisiones;
     if (ahora) ahora.disabled = e.estado === 'sincronizando';
+    // si el interruptor cambió solo (una respuesta de la cuenta que llegó tarde, o la apagó otro dispositivo), la casilla lo refleja
+    const cas = document.getElementById('sy-beta');
+    if (cas && !cas.disabled && cas.getAttribute('data-uid')) { const quiere = sync.activa(cas.getAttribute('data-uid')) || sync.habilitada(cas.getAttribute('data-uid')); if (cas.checked !== quiere) cas.checked = quiere; }
   }
   function bloqueSincronizacion(s) {
     const uid = s.usuario.uid;
     const activa = sync.activa(uid) || sync.habilitada(uid);
     const e = sync.estado.actual();
     const aviso = h('p', { class: 'cu-aviso', role: 'status', hidden: true });
-    const casilla = h('input', { type: 'checkbox', id: 'sy-beta', checked: activa });
+    const casilla = h('input', { type: 'checkbox', id: 'sy-beta', checked: activa, 'data-uid': uid });
     casilla.addEventListener('change', async () => {
       casilla.disabled = true; ponerAviso(aviso, '', 'err');
       try {

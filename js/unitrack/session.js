@@ -18,8 +18,8 @@ import * as datos from './firestore-service.js';
 import { validarFoto } from './foto.js';
 
 /* Las escrituras de Firestore no terminan mientras no hay red (se encolan): la interfaz no debe quedarse esperando para siempre. */
-const conLimite = (promesa, ms = 15000) => new Promise((res, rej) => {
-  const t = setTimeout(() => rej(new CloudError('unavailable', 'No se pudo confirmar el cambio: comprueba tu conexión e inténtalo de nuevo.')), ms);
+const conLimite = (promesa, ms = 15000, codigo = 'unavailable') => new Promise((res, rej) => {
+  const t = setTimeout(() => rej(new CloudError(codigo, 'No se pudo confirmar el cambio: comprueba tu conexión e inténtalo de nuevo.')), ms);
   promesa.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
 });
 const marca = t => (t && typeof t.toMillis === 'function' ? t.toMillis() : 0);
@@ -245,13 +245,23 @@ export function crearSesion(deps) {
     },
     /* Interruptor de la sincronización de datos de ESTA cuenta (beta, Fase 1). Vive en el perfil (dentro de «preferences», que las reglas ya
      * admiten) para que otro dispositivo sepa que la cuenta tiene datos sincronizados y los recupere al iniciar sesión. No guarda datos académicos. */
-    async guardarSincronizacion(activa) {
+    async guardarSincronizacion(activa, opciones = {}) {
       const { fb: f, uid } = requerirSesion();
-      const previas = (st.perfil && st.perfil.preferences && typeof st.perfil.preferences === 'object') ? st.perfil.preferences : {};
-      const preferences = { ...previas, sincronizacion: { activa: !!activa, desde: Date.now() } };
-      await conLimite(D.actualizarPerfil(f, uid, { preferences }));
-      if (st.perfil) poner({ perfil: { ...st.perfil, preferences } });
-      return { ok: true };
+      const desde = Number.isFinite(opciones.desde) ? opciones.desde : Date.now();
+      // Transacción (ver firestore-service.fijarSincronizacion): o la nube lo confirma, o falla SIN dejar la escritura en cola.
+      // Si se agota la espera NO se sabe si llegó: el código 'sin-confirmar' lo distingue de un fallo seguro (red caída, permisos…).
+      const r = await conLimite(D.fijarSincronizacion(f, uid, activa, desde), deps.limiteMs || 15000, 'sin-confirmar');
+      // el resultado es de la cuenta que lo pidió: si mientras tanto cambió la sesión, no se mezcla con el perfil de la otra
+      if (st.usuario && st.usuario.uid === uid && st.perfil) poner({ perfil: { ...st.perfil, preferences: r.preferences } });
+      return { ok: true, desde };
+    },
+    /* Vuelve a leer el perfil del servidor y lo aplica (si cambió). Devuelve el perfil leído (null si no existe o si ya es otra cuenta). */
+    async releerPerfil() {
+      const { fb: f, uid } = requerirSesion();
+      const p = await conLimite(D.leerPerfilServidor(f, uid), 8000);
+      if (!p || !st.usuario || st.usuario.uid !== uid) return null;
+      aplicarPerfilNube(p);
+      return p;
     },
     async cambiarClave(d) { const { fb: f } = requerirSesion(); return A.cambiarClave(f, d); },
     async recuperarPropia() { const { fb: f } = requerirSesion(); return A.recuperarContrasena(f, { correo: st.usuario.email }); },

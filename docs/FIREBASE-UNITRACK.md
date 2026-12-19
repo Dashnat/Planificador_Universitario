@@ -448,9 +448,9 @@ El sobre admite dos campos opcionales: `rev` (entero ≥ 1) y `device` (texto 1�
 
 | Nivel | Qué prueba | Archivos |
 |---|---|---|
-| **Simulado** (Node, SDK de Firestore falso que ejecuta las reglas reales con un intérprete propio) | nube con revisiones, recuperación sin repetir el asistente, Arquitectura→Medicina→Arquitectura, conflictos y elección, desconexión, dos cuentas, textos, interruptor | `tests/firebase/node/test_fase1_nube.mjs` (18), `test_fase1_modelo_texto.mjs` (8); reglas: casos nuevos de `rev`/`device` en `tests/firebase/rules/casos.mjs` + 3 mutaciones nuevas en `test_reglas_ejecutadas.mjs` |
+| **Simulado** (Node, SDK de Firestore falso que ejecuta las reglas reales con un intérprete propio) | nube con revisiones, recuperación sin repetir el asistente, Arquitectura→Medicina→Arquitectura, conflictos y elección, desconexión, dos cuentas, textos, interruptor; activar y apagar con red caída, permisos denegados y reintentos (sesión y sincronizador reales) | `tests/firebase/node/test_fase1_nube.mjs` (18), `test_fase1_modelo_texto.mjs` (8), `test_fase1_interruptor.mjs` (19), `test_fase1_escrituras_tardias.mjs` (15), `test_fase1_protecciones_interruptor.mjs` (28); reglas: casos nuevos de `rev`/`device` en `tests/firebase/rules/casos.mjs` + 3 mutaciones nuevas en `test_reglas_ejecutadas.mjs` |
 | **Simulado** (app real en Chromium + Firebase falso, dos «dispositivos») | recuperar en un dispositivo nuevo con «Recuperando tu información...» y sin asistente, cuenta conocida al abrir, historial por carrera entre dispositivos, ventana de decisiones (nube / este dispositivo / decidir después), unir un dispositivo con datos, sin conexión, fallos de la nube, permisos denegados, cuentas distintas, móvil, actualización con Service Worker | `tests/firebase/test_app_sync_fase1.py` |
-| **Emulador oficial de Firestore** (SDK real 13.5.1, reglas reales) | `rev` como «comparar y cambiar», doc anterior sin `rev`, lectura incremental con hora del servidor, dos dispositivos con conflicto, escucha en vivo real, aislamiento entre cuentas, 128 casos nuevos de reglas | `tests/firebase/rules/sync.emulador.test.mjs` (8) + `casos.mjs` vía `firestore.rules.test.mjs`; `cd tests/firebase/rules; npm test` → 579 |
+| **Emulador oficial de Firestore** (SDK real 13.5.1, reglas reales) | `rev` como «comparar y cambiar», doc anterior sin `rev`, lectura incremental con hora del servidor, dos dispositivos con conflicto, escucha en vivo real, aislamiento entre cuentas, 128 casos nuevos de reglas | `tests/firebase/rules/sync.emulador.test.mjs` (11, incl. la transacción del interruptor y la red caída) + `casos.mjs` vía `firestore.rules.test.mjs`; `cd tests/firebase/rules; npm test` → 583 |
 | **Firebase real** | **Nada se probó contra Firebase real**: ni Authentication, ni las reglas publicadas, ni la red real. | — |
 
 ### 17.6 Pendiente / límites conocidos
@@ -461,3 +461,61 @@ El sobre admite dos campos opcionales: `rev` (entero ≥ 1) y `device` (texto 1�
 - El interruptor de la cuenta vive en `preferences.sincronizacion` del perfil (no hay un documento aparte).
 - `S.progreso` de la carrera activa se refresca solo al sincronizar (vista `leerEstadoSync`), no en `localStorage`; la app lo guarda como siempre al cambiar de carrera.
 - Una cuenta sin sincronización de datos que solo tiene carrera/pensum en el perfil se restaura desde la biblioteca; si el pensum que usó era importado desde PDF (no de la biblioteca) no se puede restaurar sin sincronización.
+
+### 17.7 Activar y apagar: la cuenta confirma primero (corrección posterior)
+
+- **Activar** (`sincronizador.activar`): sin conexión se rechaza de entrada; se hace la copia de seguridad; **se guarda el interruptor en el perfil de la cuenta y solo si la nube lo confirma** se enciende aquí (`…:sync-beta-v1`) y se inicia la sincronización. Si falla (red, permisos, sesión distinta, perfil sin leer), no cambia nada —ni el interruptor local, ni la cuenta, ni los datos— y el mensaje dice qué pasó y que «NO se activó». Si el navegador no puede guardar el interruptor local, se deshace el cambio en la cuenta.
+- **Apagar** (`sincronizador.desactivar`): también primero la cuenta; si no se puede, la sincronización **sigue activada en los dos lados** y el mensaje lo dice («sigue ACTIVADA»). Los datos locales y los de la nube nunca se tocan.
+- No se pueden solapar dos cambios (se avisa «ya hay un cambio en curso»); apagar desde este dispositivo no muestra el aviso de «se apagó desde otro dispositivo».
+- Coherencia al abrir: si la cuenta dice **apagada** y este dispositivo tenía el interruptor encendido (restos de otra versión, o la apagó otro dispositivo con esta pestaña cerrada), no se inicia la sincronización y se apaga aquí; si la cuenta no dice nada (perfil sin leer / sin conexión) se conserva lo local.
+- `session.guardarSincronizacion` ya **no** depende de que el perfil de la sesión esté leído: guarda con una **transacción** que lee `preferences` en el mismo acto, así que nunca pisa carrera, pensum ni universidad con una copia vieja.
+- «Sincronizar ahora» y la vuelta de la conexión ignoran la espera por registro del motor (`sinEspera`): antes, tras un rechazo de permisos, un reintento inmediato no hacía nada hasta pasados varios minutos.
+
+#### Escrituras lentas, perdidas o tardías (segunda corrección)
+
+El riesgo: una escritura normal del perfil (`updateDoc`) hecha sin conexión **queda en la cola del SDK** y puede llegar minutos después, cuando la persona ya vio «no se pudo» (o ya cambió de cuenta). Entonces la cuenta quedaba activada/apagada «por sorpresa» y este dispositivo en el otro estado. Comprobado con el SDK real contra el emulador: con la conexión caída, `updateDoc` queda en cola y la transacción falla con `unavailable`.
+
+- **El interruptor se guarda con una transacción** (`firestore-service.fijarSincronizacion`, `runTransaction`): solo termina si el servidor la confirma y sin conexión **falla sin dejar nada en cola**. El perfil guarda `preferences.sincronizacion = {activa, desde}`; `desde` es la marca única de cada intento.
+- **Si se agota la espera (15 s) no se sabe si llegó** (`sin-confirmar`): no se promete nada. El mensaje dice «todavía no se sabe si llegó… aquí NO se activó nada / sigue ACTIVADA… si llega se aplicará aquí y te avisaremos». El sincronizador anota el intento (`{cuenta, valor, desde}`) y vuelve a **leer el perfil del servidor**: si el cambio sí llegó (la respuesta era la que se perdió) lo completa solo.
+- **Si el cambio llega más tarde**, la escucha del perfil ve justo esa marca `desde` y este dispositivo lo sigue (activar: enciende el interruptor local de esa cuenta y sincroniza; apagar: lo apaga y detiene) **con un aviso**, sin tocar datos. Una decisión más nueva de la cuenta (otra marca) reemplaza al intento; un intento se olvida a los 30 minutos.
+- **Cambio de cuenta o cierre de sesión mientras se espera**: el interruptor se anota **por cuenta** (nunca en el perfil de otra) y solo se arranca/detiene si la sesión sigue siendo esa cuenta; al terminar se vuelve a evaluar la sesión actual (la cuenta nueva no se queda esperando). Si se cierra la sesión antes del commit, las reglas lo rechazan (`permission-denied`) y no llega nada.
+- La casilla de «Mi cuenta» se repinta sola cuando el interruptor cambia así.
+
+**Límites aceptados conscientemente** (ninguno activa ni apaga por sorpresa sin dejar la cuenta y el dispositivo en un estado coherente):
+- Un commit que ya estaba en vuelo puede llegar **después** de una decisión contraria más reciente (p. ej. activar «sin confirmar» y, antes de que llegue, apagar desde otro dispositivo). Con la interfaz actual no se alcanza desde este dispositivo (no deja cambiar mientras hay otro cambio en curso) y, si pasara, gana el último en llegar al servidor; este dispositivo termina igual que la cuenta (apagado, o se ofrece unir) y nunca une datos solo.
+- El intento anotado vive solo en memoria: si se recarga la página, un cambio que llegue después se trata como el de «otro dispositivo». Estados finales coherentes: la cuenta dice activada y este no lo tenía → se **ofrece** unir (decide la persona); la cuenta dice apagada y este lo tenía → este se apaga con aviso.
+- Las escrituras de **datos** (`nube.escribir`) siguen usando `setDoc`: sus llegadas tardías las cubren la revisión (`rev`, comparar y cambiar) y la reconciliación del motor, no esta lógica.
+- En pruebas de navegador/Node la red lenta es **simulada** (compuertas del Firebase falso); contra el SDK real solo se comprobó, con el emulador, que la transacción falla sin red y que una escritura normal se encola. No se probó contra Firebase real.
+
+#### Protecciones y la prueba que exige cada una (mutaciones)
+
+`tests/firebase/node/test_fase1_protecciones_interruptor.mjs` (28 pruebas, activar **y** apagar) reproduce los cuatro escenarios con escrituras demoradas y respuestas tardías: cambio de cuenta con la transacción pendiente, cierre de sesión mientras se espera, respuesta tardía tras una decisión más nueva de otro dispositivo, y relectura del perfil del servidor. Para comprobar que las pruebas **de verdad** exigen cada protección se quitó cada una por separado (una «mutación»), se ejecutaron los tres archivos del interruptor y se anotó qué prueba falla. Resultado (todo con el Firebase **simulado**; nada contra Firebase real):
+
+| Protección que se quitó | Falla (al menos) |
+|---|---|
+| Seguir el cambio propio que llega tarde (`reconciliar`) | `escrituras_tardias` 1, 3, 5 (6 pruebas en total) |
+| Comprobar, al terminar `activar`, que la sesión sigue siendo la misma (`sinIniciar`) | `protecciones` «activar y entra OTRA cuenta» y «activar … sesión ya cerrada» |
+| Volver a evaluar la sesión al terminar `activar` / `desactivar` | «activar en A y entra B…», «la decisión de otro dispositivo llega MIENTRAS se espera» (activar y apagar) |
+| Releer el perfil del servidor tras «sin confirmar» (activar / apagar) | «la respuesta se pierde, la escucha también», «la relectura encuentra una decisión MÁS NUEVA» |
+| Olvidar el intento si entra otra cuenta | «el intento sin confirmar de una cuenta NO se aplica si entró otra cuenta» (activar y apagar) |
+| Una decisión más nueva reemplaza al intento (`det.desde > intento.desde`) | «otro dispositivo APAGA/ACTIVA después … luego llega el commit viejo» |
+| Reconocer la respuesta por la marca `desde` (no solo por el valor) | «otro dispositivo ACTIVA/APAGA después con otra marca» (6 pruebas) |
+| Olvidar el intento cuando un reintento sí se confirma | «tras un intento sin confirmar y un reintento que SÍ se confirma…» (activar y apagar, con sesión simulada) |
+| Apagar solo detiene la sincronización si sigue siendo de esa cuenta (`uid === u`) | «apagar y entra OTRA cuenta que ya estaba sincronizando» |
+| El aviso de mi propio apagado no se toma por «otro dispositivo» (`!cambiando`) | «el aviso de la PROPIA cuenta … no se toma por otro dispositivo» |
+| El aviso de mi propia activación no dispara «unir» (`activando`) | «activar: el aviso de la PROPIA cuenta …» y otras 3 |
+| La relectura no reconcilia mientras hay otro cambio en curso | «una relectura que tarda y termina cuando YA hay otro cambio en curso» |
+| La relectura no reconcilia si la sesión ya es otra (sincronizador) | «la relectura que vuelve para otra cuenta no activa nada» (sesión simulada) |
+| La relectura no se aplica al perfil de otra cuenta (`session.releerPerfil`) | «la relectura vuelve cuando ya entró OTRA cuenta» (registra todo lo que ve la sesión) |
+| La relectura fallida se captura | «la relectura falla (sin conexión)» y otra |
+| El resultado no se mezcla con el perfil de otra cuenta (`session.guardarSincronizacion`) | «activar y entra OTRA cuenta…» (3 pruebas) |
+| Comprobar que la sesión es la de la cuenta antes de guardar | «la sesión cambia DURANTE la copia de seguridad», «pedir el cambio para una cuenta que NO es la de la sesión» |
+| `desde` siempre avanza (reloj parado) | «con el reloj parado, cada intento lleva una marca más nueva» |
+| El intento caduca a los 30 minutos | «si la respuesta llega pasado mucho tiempo…» (activar y apagar) |
+| Anotar la activación / el apagado en este dispositivo tras la confirmación | decenas de pruebas (activar) / 4 (apagar) |
+| La transacción conserva las preferencias previas | `interruptor` «las preferencias del perfil…», «session.guardarSincronizacion lee el perfil EN LA TRANSACCIÓN» y emulador |
+| Repintar la casilla de «Mi cuenta» (`cuenta-pagina.js`) | navegador: «activar con la nube lenta … la casilla y el dispositivo lo siguen» |
+
+Dos comprobaciones de `reconciliar` **no** tienen prueba y se dejan a propósito: «no volver a arrancar si ya se está sincronizando esa cuenta» (`uid !== u`) y «la sesión actual sigue siendo esa cuenta» (`s.usuario.uid === u`). Son defensas redundantes: por los caminos públicos no se puede llegar a esos casos (el intento se olvida en cuanto la sesión cambia o un reintento se confirma), así que quitarlas no cambia ningún resultado observable y no se afirma que estén cubiertas.
+
+Reproducir las mutaciones: se edita el archivo de `js/unitrack/` quitando solo esa condición y se ejecuta `node --test` sobre `test_fase1_protecciones_interruptor.mjs`, `test_fase1_escrituras_tardias.mjs` y `test_fase1_interruptor.mjs`; hay que restaurar el archivo después.

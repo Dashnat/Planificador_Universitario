@@ -64,6 +64,19 @@ class ModulosNode(unittest.TestCase):
     def test_fase1_modelo_fusion_textos(self):
         self._correr('test_fase1_modelo_texto.mjs', 8)
 
+    def test_fase1_interruptor_activar_y_apagar(self):
+        # activar/apagar con la cuenta como autoridad: fallos de red, permisos y desconexión no dejan nada a medias (sesión y sincronizador reales, Firebase SIMULADO)
+        self._correr('test_fase1_interruptor.mjs', 19)
+
+    def test_fase1_escrituras_tardias_del_interruptor(self):
+        # escrituras demoradas, respuestas perdidas o tardías y cambios de cuenta mientras se espera (compuertas del Firebase SIMULADO; no es Firebase real)
+        self._correr('test_fase1_escrituras_tardias.mjs', 15)
+
+    def test_fase1_protecciones_del_interruptor(self):
+        # una prueba (como mínimo) por cada protección: cambio de cuenta, cierre de sesión, decisión más nueva de otro dispositivo, relectura del perfil
+        # y marcas `desde`, con activar y con apagar. Quitar cualquiera de esas protecciones de js/unitrack/ rompe alguna de estas pruebas (mutaciones en docs §17.7)
+        self._correr('test_fase1_protecciones_interruptor.mjs', 28)
+
     def test_contrato_cliente_reglas(self):
         # lo que UniTrack escribe de verdad (perfil, registros, borrados lógicos) es aceptado por las reglas reales
         self._correr('test_contrato.mjs', 8)
