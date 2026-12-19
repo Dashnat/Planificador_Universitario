@@ -5221,7 +5221,9 @@ const syncRechazados=()=>{try{const a=JSON.parse(lsGet(SYNC_RECHAZO_KEY)||'[]');
 function ofrecerUnion(uid){
  const C=window.UniTrackCloud;if(!C||dispositivoVacio()||syncRechazados().includes(uid))return;
  msg('¿Unir los datos de este dispositivo con los de tu cuenta?','<p style="margin:0 0 8px">Tu cuenta tiene la sincronización activada. Si unes, se combinan lo que tienes aquí y lo que hay en tu cuenta: <b>no se borra nada</b> y, si algo no coincide, te preguntamos qué conservar. Antes se crea una copia de seguridad en este dispositivo.</p>',
-  [{t:'No sincronizar aquí',fn:()=>{lsSet(SYNC_RECHAZO_KEY,JSON.stringify(syncRechazados().concat([uid]).slice(-20)))}},{t:'Unir mis datos',pri:true,fn:()=>{C.sincronizacionBeta.activar(uid).then(()=>toast('Sincronización activada.')).catch(e=>toast((e&&e.message)||'No se pudo activar la sincronización.'))}}])}
+  [{t:'No sincronizar aquí',fn:()=>{lsSet(SYNC_RECHAZO_KEY,JSON.stringify(syncRechazados().concat([uid]).slice(-20)))}},{t:'Unir mis datos',pri:true,fn:()=>{C.sincronizacionBeta.activar(uid).then(()=>toast('Sincronización activada.')).catch(e=>{
+   if(e&&e.codigo==='datos-de-otra-cuenta'){msg('¿Subir los datos de este dispositivo a esta cuenta?','<p style="margin:0">'+esc(e.message)+'</p>',[{t:'Cancelar'},{t:'Subir a esta cuenta',pri:true,fn:()=>{C.sincronizacionBeta.activar(uid,{confirmarOtraCuenta:true}).then(()=>toast('Sincronización activada.')).catch(e2=>toast((e2&&e2.message)||'No se pudo activar la sincronización.'))}}]);return}
+   toast((e&&e.message)||'No se pudo activar la sincronización.')})}}])}
 
 /* ---------- Recuperar la cuenta en un dispositivo nuevo («Recuperando tu información...») ---------- */
 let recBusy=false;

@@ -43,7 +43,12 @@ export function pistaEnAlmacen(almacen) {
   };
 }
 
-/* deps: {cargarFirebase(), almacen, puente:{semillaPerfil()}, servicios?:{auth,datos}}
+/* Mensajes del estado de eliminación de la cuenta (accountState en Firestore): deben decir lo que de verdad pasa. */
+const AVISO_ELIMINANDO = 'Esta cuenta se está eliminando (o una eliminación anterior no terminó). Mientras tanto no se guardan cambios en la nube. Desde Mi cuenta puedes continuar la eliminación o cancelarla; tus datos de este dispositivo no se tocan.';
+const AVISO_ELIMINADA = 'La información de esta cuenta en la nube ya se eliminó; solo falta eliminar el acceso. Desde Mi cuenta puedes completar la eliminación. Tus datos de este dispositivo no se tocan.';
+const ERROR_EN_ELIMINACION = () => new CloudError('cuenta-en-eliminacion', 'Esta cuenta se está eliminando (o se eliminó) y ya no admite cambios. Desde Mi cuenta puedes continuar la eliminación o, si aún no terminó, cancelarla.');
+
+/* deps: {cargarFirebase(), almacen, puente:{semillaPerfil()}, servicios?:{auth,datos}, dispositivo?:() => id}
  * El nombre visible de la persona nunca queda vacío por una carrera entre eventos de Firebase (ver conNombre). */
 export function crearSesion(deps) {
   const A = (deps.servicios && deps.servicios.auth) || auth;
@@ -51,7 +56,12 @@ export function crearSesion(deps) {
   const pista = pistaEnAlmacen(deps.almacen);
   const oyentes = new Set();
   let fb = null, desuscribir = null, conectando = null, secuencia = 0, nombrePendiente = '', pararEscucha = null;
-  let st = { estado: ESTADOS.LOCAL, usuario: null, perfil: null, perfilPendiente: false, aviso: '', error: null, servicioListo: false };
+  let eliminando = '';                 // uid de la cuenta que se está eliminando (mientras dura, nada más debe escribir en ella)
+  const guardias = new Set();          // quienes escriben en la nube de la cuenta y deben pausarse antes de borrarla (ver antesDeEliminar)
+  let pararEstado = null;                // oyente de accountState/{uid}: avisa si otro dispositivo empieza, cancela o termina la eliminación
+  const dispositivo = () => { try { return String((deps.dispositivo && deps.dispositivo()) || 'desconocido').slice(0, 40) || 'desconocido'; } catch (e) { return 'desconocido'; } };
+  // eliminacion: null (cuenta normal) | {status: 'deleting'|'deleted', propia: este dispositivo la lleva} — mientras exista, ni esta app ni las reglas dejan escribir en la cuenta
+  let st = { estado: ESTADOS.LOCAL, usuario: null, perfil: null, perfilPendiente: false, aviso: '', error: null, servicioListo: false, eliminacion: null };
 
   const poner = cambios => {
     st = { ...st, ...cambios };
@@ -72,6 +82,37 @@ export function crearSesion(deps) {
 
   /* ----- escucha del perfil en vivo (nombre y foto entre dispositivos): UN solo oyente mientras haya sesión ----- */
   function detenerEscucha() { if (pararEscucha) { try { pararEscucha(); } catch (e) { /* nada */ } pararEscucha = null; } }
+  function detenerEstado() { if (pararEstado) { try { pararEstado(); } catch (e) { /* nada */ } pararEstado = null; } }
+
+  /* ----- bloqueo global de la eliminación: la cuenta pasa a «eliminando» (aquí o en otro dispositivo) ----- */
+  function ponerEliminacion(status, propia, device) {
+    detenerEscucha();                                   // un perfil que llegue ahora ya no debe pintarse como vigente
+    poner({ eliminacion: { status, propia: !!propia, device: device || '' }, estado: st.estado === ESTADOS.CARGANDO ? ESTADOS.LISTO : st.estado, perfilPendiente: false, aviso: status === 'deleted' ? AVISO_ELIMINADA : AVISO_ELIMINANDO });
+  }
+  /* Aplica lo que dice el servidor sobre la cuenta. autoritativo=false (dato de la copia del SDK): solo se actúa si hay un bloqueo, nunca para levantarlo. */
+  function aplicarEstadoCuenta(est, uid, autoritativo = true) {
+    if (!st.usuario || st.usuario.uid !== uid || eliminando === uid) return;   // otra cuenta, o la eliminación la lleva este mismo dispositivo
+    if (est) { if (!st.eliminacion || st.eliminacion.status !== est.status) ponerEliminacion(est.status, false, est.device); return; }
+    if (st.eliminacion && autoritativo) reanudarCuenta().catch(() => {});       // la eliminación se canceló: la cuenta vuelve a la normalidad
+  }
+  function escucharEstado(uid, mia) {
+    detenerEstado();
+    if (typeof D.observarEstadoCuenta !== 'function') return;
+    try {
+      pararEstado = D.observarEstadoCuenta(fb, uid,
+        (est, meta) => { if (mia !== secuencia) return; aplicarEstadoCuenta(est, uid, !(meta && meta.desdeCache)); },
+        () => { /* sin conexión o sin permisos: se vuelve a comprobar al reconectar y cuando la sincronización lo pida (verificarEstadoCuenta) */ });
+    } catch (e) { pararEstado = null; }
+  }
+  /* Vuelve a cargar el perfil de la cuenta normal (tras cancelar una eliminación). */
+  async function reanudarCuenta() {
+    const u = st.usuario;
+    if (!u) return;
+    const mia = ++secuencia;
+    poner({ eliminacion: null, estado: ESTADOS.CARGANDO, perfil: null, perfilPendiente: false, aviso: '', error: null });
+    escucharEstado(u.uid, mia);
+    await cargarCuenta(u, mia);
+  }
 
   /* Aplica un perfil que llegó de la nube. La nube manda (para personas con cuenta), pero un nombre vacío nunca pisa uno válido. */
   function aplicarPerfilNube(p) {
@@ -96,20 +137,35 @@ export function crearSesion(deps) {
   }
 
   async function alCambiarUsuario(u) {
+    // mientras se elimina ESA cuenta no se vuelve a «asegurar» su perfil: lo recrearía justo después de borrarlo
+    if (u && eliminando && u.uid === eliminando) return;
     const mia = ++secuencia;
     if (!u) {
-      detenerEscucha();
+      detenerEscucha(); detenerEstado();
       pista.borrar();
-      poner({ estado: ESTADOS.LOCAL, usuario: null, perfil: null, perfilPendiente: false, aviso: '', error: null });
+      poner({ estado: ESTADOS.LOCAL, usuario: null, perfil: null, perfilPendiente: false, aviso: '', error: null, eliminacion: null });
       return;
     }
     u = conNombre(u);
     pista.guardar(u);
-    poner({ estado: ESTADOS.CARGANDO, usuario: u, perfil: null, perfilPendiente: false, aviso: '', error: null });
+    poner({ estado: ESTADOS.CARGANDO, usuario: u, perfil: null, perfilPendiente: false, aviso: '', error: null, eliminacion: null });
+    detenerEscucha();
+    // ¿esta cuenta se está eliminando (otro dispositivo, o un intento que no terminó)? Si sí, NO se «asegura» su perfil (lo recrearía) y no se sincroniza
+    if (typeof D.leerEstadoCuenta === 'function') {
+      let est;
+      try { est = await conLimite(D.leerEstadoCuenta(fb, u.uid), deps.limiteEstadoMs || 6000); } catch (e) { est = undefined; /* no se pudo saber (sin conexión…): sigue lo de siempre; el oyente avisará si hay bloqueo */ }
+      if (mia !== secuencia) return;
+      if (est) { ponerEliminacion(est.status, false, est.device); escucharEstado(u.uid, mia); return; }
+    }
+    escucharEstado(u.uid, mia);
+    await cargarCuenta(u, mia);
+  }
+
+  async function cargarCuenta(u, mia) {
     const local = deps.puente && deps.puente.semillaPerfil ? deps.puente.semillaPerfil() : {};
     const semilla = { ...local, displayName: u.displayName || local.displayName || '' };
     const r = await D.asegurarPerfil(fb, u, semilla);
-    if (mia !== secuencia) return; // llegó otro cambio de sesión mientras tanto
+    if (mia !== secuencia || st.eliminacion) return; // llegó otro cambio de sesión mientras tanto, o se detectó una eliminación en curso
     nombrePendiente = '';
     // si el aviso de Firebase no traía el nombre pero el perfil de la nube sí, se usa ese
     // el perfil central es la fuente de verdad del nombre; el nombre de la sesión solo se usa si el perfil no trae uno
@@ -177,6 +233,7 @@ export function crearSesion(deps) {
     suscribir(f) { oyentes.add(f); return () => oyentes.delete(f); },
     /* Crea la cuenta y espera a que la sesión quede lista con el nombre ya puesto (sin recargar la página). Devuelve el usuario y su perfil. */
     async registrar(d) {
+      if (eliminando) throw new CloudError('operacion-en-curso', 'Se está eliminando una cuenta: espera a que termine para crear otra.');
       await conectar();
       nombrePendiente = String((d && d.nombre) || '').trim().replace(/\s+/g, ' ').slice(0, 60);
       try {
@@ -187,19 +244,23 @@ export function crearSesion(deps) {
       } catch (e) { nombrePendiente = ''; throw e; }
     },
     async entrar(d) {
+      if (eliminando) throw new CloudError('operacion-en-curso', 'Se está eliminando una cuenta: espera a que termine para iniciar sesión.');
       await conectar();
       await A.iniciarSesion(fb, d);
       const s = await esperarListo();
       return { usuario: s.usuario, perfil: s.perfil, perfilPendiente: s.perfilPendiente };
     },
     async recuperar(d) { await conectar(); return A.recuperarContrasena(fb, d); },
-    async salir() { if (!fb) { pista.borrar(); poner({ estado: ESTADOS.LOCAL, usuario: null, perfil: null }); return; } await A.cerrarSesion(fb); },
+    async salir() {
+      if (eliminando) throw new CloudError('operacion-en-curso', 'Se está eliminando tu cuenta: espera a que termine para cerrar la sesión (si la cierras ahora, la eliminación quedaría a medias).');
+      if (!fb) { pista.borrar(); poner({ estado: ESTADOS.LOCAL, usuario: null, perfil: null }); return; } await A.cerrarSesion(fb); },
 
     /* ----- administración de la cuenta (solo con sesión) ----- */
     /* Cambia el nombre en Firebase Authentication y en el perfil de la nube. Si el perfil de la nube no se puede actualizar (reglas aún sin
      * publicar, sin conexión) el nombre de la cuenta SÍ queda cambiado y se avisa de que el perfil quedó pendiente. */
     async cambiarNombre(nombre) {
       const { fb: f, uid } = requerirSesion();
+      if (st.eliminacion) throw ERROR_EN_ELIMINACION();
       const r = await A.actualizarNombre(f, nombre);
       const usuario = { ...st.usuario, displayName: r.displayName };
       pista.guardar(usuario);
@@ -216,6 +277,7 @@ export function crearSesion(deps) {
      * Si algo falla, la foto anterior queda como estaba y el error lo dice. Nunca toca la foto local ni datos académicos. */
     async cambiarFoto(p) {
       const { fb: f, uid } = requerirSesion();
+      if (st.eliminacion) throw ERROR_EN_ELIMINACION();
       const foto = validarFoto(p);
       await conLimite(D.actualizarPerfil(f, uid, { photo: foto }));
       const leido = await conLimite(D.leerPerfil(f, uid));
@@ -225,6 +287,7 @@ export function crearSesion(deps) {
     },
     async quitarFoto() {
       const { fb: f, uid } = requerirSesion();
+      if (st.eliminacion) throw ERROR_EN_ELIMINACION();
       await conLimite(D.actualizarPerfil(f, uid, { photo: null }));
       const leido = await conLimite(D.leerPerfil(f, uid));
       if (leido && leido.photo) throw new CloudError('verificacion', 'No se pudo confirmar que la foto se quitó de tu cuenta. Inténtalo de nuevo.');
@@ -236,6 +299,7 @@ export function crearSesion(deps) {
     /* Guarda carrera, pensum y universidad en el perfil de la nube (los campos extra van dentro de «preferences»: las reglas ya los admiten). */
     async guardarAcademico(a) {
       const { fb: f, uid } = requerirSesion();
+      if (st.eliminacion) throw ERROR_EN_ELIMINACION();
       const previas = (st.perfil && st.perfil.preferences && typeof st.perfil.preferences === 'object') ? st.perfil.preferences : {};
       const preferences = { ...previas, universidad: 'UNPHU', carreraId: String((a && a.carreraId) || ''), pensumId: String((a && a.pensumId) || '') };
       const career = String((a && a.carrera) || '').slice(0, 120);
@@ -247,6 +311,8 @@ export function crearSesion(deps) {
      * admiten) para que otro dispositivo sepa que la cuenta tiene datos sincronizados y los recupere al iniciar sesión. No guarda datos académicos. */
     async guardarSincronizacion(activa, opciones = {}) {
       const { fb: f, uid } = requerirSesion();
+      if (eliminando === uid) throw new CloudError('operacion-en-curso', 'Se está eliminando tu cuenta: no se puede cambiar la sincronización ahora.');
+      if (st.eliminacion) throw ERROR_EN_ELIMINACION();
       const desde = Number.isFinite(opciones.desde) ? opciones.desde : Date.now();
       // Transacción (ver firestore-service.fijarSincronizacion): o la nube lo confirma, o falla SIN dejar la escritura en cola.
       // Si se agota la espera NO se sabe si llegó: el código 'sin-confirmar' lo distingue de un fallo seguro (red caída, permisos…).
@@ -265,31 +331,106 @@ export function crearSesion(deps) {
     },
     async cambiarClave(d) { const { fb: f } = requerirSesion(); return A.cambiarClave(f, d); },
     async recuperarPropia() { const { fb: f } = requerirSesion(); return A.recuperarContrasena(f, { correo: st.usuario.email }); },
-    /* Elimina la cuenta de verdad o NO la elimina y lo dice: 1) reautentica, 2) borra y verifica la información de la nube, 3) elimina el acceso.
-     * Si falla el paso 2, la cuenta queda intacta. Si falla el paso 3 después de borrar la nube, se informa exactamente eso. Los datos locales
-     * (materias, notas, horario…) NUNCA se tocan. */
+    /* Elimina la cuenta de verdad o NO la elimina y lo dice. Orden (cada paso solo empieza si el anterior terminó bien):
+     *   1) reautentica (una clave incorrecta termina aquí: nada se tocó);
+     *   2) pausa la sincronización de ESTE dispositivo y espera lo que tuviera en cola (guardias + waitForPendingWrites);
+     *   3) BLOQUEA LA CUENTA EN EL SERVIDOR (accountState/{uid} = 'deleting', ver firestore.rules): desde aquí NINGÚN dispositivo —ni con un token
+     *      todavía vigente— puede crear ni cambiar el perfil ni los registros. Necesita conexión: si no se confirma, no se borra nada;
+     *   4) borra la información de la nube y VERIFICA en el servidor que no quedó nada;
+     *   5) marca la cuenta 'deleted' (lápida: no se puede reabrir ni recrear) y 6) elimina el acceso (Firebase Authentication).
+     * Si algo falla: antes del paso 3 todo queda como estaba; entre el 3 y el 5 la cuenta queda 'deleting' y se puede CONTINUAR (volver a pulsar «Eliminar»,
+     * desde este u otro dispositivo) o CANCELAR (cancelarEliminacion); si falla el paso 6 la nube ya está borrada y solo se reintenta el acceso.
+     * Los datos locales (materias, notas, horario…) NUNCA se tocan. */
     async eliminarCuenta({ clave } = {}) {
       const { fb: f, uid } = requerirSesion();
       await A.reautenticar(f, clave);
-      let borrado;
-      try { borrado = await D.eliminarDatosDeUsuario(f, uid); }
-      catch (e) {
-        const err = aCloudError(e);
-        const parcial = err.borrados ? ' Se alcanzaron a borrar ' + err.borrados + ' registros de la nube, pero no todos.' : '';
-        throw new CloudError('eliminacion-incompleta', 'No se pudo borrar toda tu información de la nube, así que tu cuenta NO se eliminó. ' + err.message + parcial + ' Puedes intentarlo de nuevo más tarde.', err);
+      if (eliminando) throw new CloudError('operacion-en-curso', 'Ya se está eliminando tu cuenta. Espera a que termine.');
+      eliminando = uid;
+      const reanudar = [];
+      let nubeBorrada = false, bloqueada = false;
+      try {
+        // 2) Nadie más escribe en esta cuenta desde ESTE dispositivo mientras se borra
+        try {
+          for (const g of guardias) { const r = await g(uid); if (typeof r === 'function') reanudar.push(r); }   // cada guardia se registra antes de esperar: si una falla, las anteriores igual se reanudan
+          if (typeof D.esperarEscriturasPendientes === 'function') await D.esperarEscriturasPendientes(f, deps.esperaEscriturasMs || 15000);
+        } catch (e) {
+          throw new CloudError('sincronizacion-ocupada', 'No se pudo detener la sincronización a tiempo, así que tu cuenta NO se eliminó y no se borró nada. Comprueba tu conexión y vuelve a intentarlo. ' + aCloudError(e).message, e);
+        }
+        // 3) y desde TODOS los dispositivos: el bloqueo vive en el servidor
+        let estado = { status: 'deleting' };
+        if (typeof D.marcarEliminacion === 'function') {
+          try { estado = await D.marcarEliminacion(f, uid, dispositivo()); }
+          catch (e) { throw new CloudError('bloqueo-no-confirmado', 'No se pudo bloquear tu cuenta en la nube (hace falta conexión con ella), así que tu cuenta NO se eliminó y no se borró nada. ' + aCloudError(e).message + ' Inténtalo de nuevo.', e); }
+          bloqueada = true;
+          ponerEliminacion(estado.status, true, dispositivo());
+        }
+        let borrado = { documentos: 0 };
+        if (estado.status !== 'deleted') {
+          // 4) borrar y verificar
+          try { borrado = await D.eliminarDatosDeUsuario(f, uid); }
+          catch (e) {
+            const err = aCloudError(e);
+            const empezo = typeof err.borrados === 'number';       // ya se intentó borrar: no se sabe si algún lote llegó (el SDK puede aplicarlo después)
+            nubeBorrada = (err.borrados || 0) > 0;                 // solo se dice «se borró» si de verdad se confirmó algo
+            let liberada = false;
+            if (!empezo && bloqueada && typeof D.cancelarEliminacion === 'function') {
+              // no se borró nada: se quita el bloqueo para no dejar la cuenta bloqueada sin motivo (si tampoco se puede, queda 'deleting' y se puede cancelar luego)
+              try { await D.cancelarEliminacion(f, uid); liberada = true; bloqueada = false; poner({ eliminacion: null, aviso: '' }); } catch (e2) { /* queda 'deleting': recuperable desde Mi cuenta */ }
+            }
+            const parcial = err.borrados ? ' Se alcanzaron a borrar ' + err.borrados + ' registros de la nube, pero no todos.' : '';
+            const estadoTxt = liberada || !bloqueada ? ' Tu cuenta sigue intacta.' : ' Tu cuenta quedó marcada como «en eliminación»: no se guardan cambios en la nube hasta que la elimines (vuelve a intentarlo) o canceles la eliminación desde Mi cuenta.';
+            throw new CloudError('eliminacion-incompleta', 'No se pudo borrar toda tu información de la nube, así que tu cuenta NO se eliminó. ' + err.message + parcial + estadoTxt, err);
+          }
+          nubeBorrada = true;
+          // 5) lápida
+          if (typeof D.completarEliminacion === 'function') {
+            try { await D.completarEliminacion(f, uid, dispositivo()); ponerEliminacion('deleted', true, dispositivo()); }
+            catch (e) { throw new CloudError('eliminacion-incompleta', 'Tu información de la nube se borró, pero no se pudo registrar el final de la eliminación: ' + aCloudError(e).message + ' Tu cuenta sigue marcada como «en eliminación»: vuelve a intentarlo para terminar.', e); }
+          }
+        } else { nubeBorrada = true; }
+        // 6) el acceso
+        try { await A.eliminarUsuario(f, uid); }
+        catch (e) {
+          throw new CloudError('cuenta-no-eliminada', 'Tu información de la nube sí se borró, pero no se pudo eliminar tu cuenta de acceso: ' + aCloudError(e).message + ' Tu cuenta sigue existiendo (ya sin datos en la nube); vuelve a intentarlo para terminar.', e);
+        }
+        detenerEscucha(); detenerEstado();
+        try { deps.almacen.removeItem(STORAGE_KEYS.sync); } catch (e) { /* no crítico */ }
+        pista.borrar();
+        poner({ estado: ESTADOS.LOCAL, usuario: null, perfil: null, perfilPendiente: false, aviso: '', error: null, eliminacion: null });
+        return { eliminada: true, documentos: borrado.documentos };
+      } finally {
+        // termine como termine, se levanta la pausa: si la cuenta se eliminó ya no hay sesión (no arranca nada); si no, la sincronización vuelve a su estado de antes,
+        // salvo que la nube ya se haya borrado o la cuenta siga bloqueada (entonces NO se reanuda sola)
+        eliminando = '';
+        for (const r of reanudar) { try { await r({ borrada: nubeBorrada, bloqueada }); } catch (e) { /* no crítico */ } }
       }
-      try { await A.eliminarUsuario(f); }
-      catch (e) {
-        throw new CloudError('cuenta-no-eliminada', 'Tu información de la nube sí se borró, pero no se pudo eliminar tu cuenta de acceso: ' + aCloudError(e).message + ' Tu cuenta sigue existiendo; vuelve a intentarlo.', e);
-      }
-      detenerEscucha();
-      try { deps.almacen.removeItem(STORAGE_KEYS.sync); } catch (e) { /* no crítico */ }
-      pista.borrar();
-      poner({ estado: ESTADOS.LOCAL, usuario: null, perfil: null, perfilPendiente: false, aviso: '', error: null });
-      return { eliminada: true, documentos: borrado.documentos };
     },
+    /* Cancela una eliminación que no terminó (esta cuenta sigue en 'deleting'): la cuenta vuelve a la normalidad y su perfil se vuelve a asegurar.
+     * No se puede cancelar si la información de la nube ya se borró por completo ('deleted'). */
+    async cancelarEliminacion() {
+      const { fb: f, uid } = requerirSesion();
+      if (eliminando) throw new CloudError('operacion-en-curso', 'Ya hay una eliminación o una cancelación en curso. Espera a que termine.');
+      if (!st.eliminacion) return { cancelada: false };
+      eliminando = uid;
+      try { await conLimite(D.cancelarEliminacion(f, uid), deps.limiteMs || 15000); }
+      finally { eliminando = ''; }
+      await reanudarCuenta();
+      return { cancelada: true };
+    },
+    /* Vuelve a preguntar al servidor si la cuenta está bloqueada (la sincronización lo usa tras un permission-denied). Devuelve el estado o undefined si no se pudo saber. */
+    async verificarEstadoCuenta() {
+      const { fb: f, uid } = requerirSesion();
+      if (eliminando === uid || typeof D.leerEstadoCuenta !== 'function') return st.eliminacion ? st.eliminacion.status : null;
+      let est;
+      try { est = await conLimite(D.leerEstadoCuenta(f, uid), deps.limiteEstadoMs || 6000); } catch (e) { return undefined; }
+      aplicarEstadoCuenta(est, uid);
+      return est ? est.status : null;
+    },    /* Quien escribe en la nube de la cuenta (el sincronizador) se registra aquí: `fn(uid)` se llama antes de borrar la cuenta, debe dejar de escribir y
+     * esperar lo que tuviera en curso, y puede devolver una función para reanudar. Devuelve la función que quita el registro. */
+    antesDeEliminar(fn) { if (typeof fn !== 'function') return () => {}; guardias.add(fn); return () => guardias.delete(fn); },
+    eliminando: () => eliminando,
     esperarListo,
     firebase: () => fb,
-    destruir() { detenerEscucha(); if (desuscribir) desuscribir(); desuscribir = null; oyentes.clear(); },
+    destruir() { detenerEscucha(); detenerEstado(); if (desuscribir) desuscribir(); desuscribir = null; oyentes.clear(); },
   };
 }

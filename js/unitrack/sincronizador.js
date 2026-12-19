@@ -22,7 +22,7 @@
 import { aRegistros, diagnostico } from './modelo.js';
 import { calcularPendientes } from './cola.js';
 import { crearBackendIndexedDB, crearBackendMemoria, crearSombra } from './sombra.js';
-import { betaActiva, idDispositivo, ponerBeta } from './dispositivo.js';
+import { betaActiva, idDispositivo, origenDeDatos, ponerBeta, ponerOrigen } from './dispositivo.js';
 import { crearAlmacenEstado } from './estado-sync.js';
 import { adaptadorLocal, crearMotor } from './motor.js';
 import { crearNubeFirestore } from './nube-firestore.js';
@@ -68,29 +68,34 @@ function mensajeInterruptor(e, accion) {
 function mensajeDeFallo(errores) {
   const e = (errores || []).find(x => x && x.codigo === 'permission-denied') || (errores || [])[0];
   if (!e) return '';
-  if (e.codigo === 'permission-denied') return 'La nube todavía no permite guardar ni leer tus datos (las reglas de seguridad de Firestore aún no están publicadas). Todo sigue guardado en este dispositivo y se reintentará.';
+  if (e.codigo === 'permission-denied') return 'La nube no permitió guardar ni leer tus datos. Puede ser que las reglas de seguridad de Firestore aún no estén publicadas, que tu sesión haya vencido (cierra sesión y vuelve a entrar) o que esta cuenta se esté eliminando desde otro dispositivo. Todo sigue guardado en este dispositivo y se reintentará.';
   if (e.codigo === 'unavailable' || e.codigo === 'sin-servicio') return 'No hay conexión con la nube en este momento. Tus datos siguen guardados en este dispositivo y se enviarán al volver.';
   return String(e.mensaje || 'No se pudo sincronizar.').slice(0, 220) + ' Tus datos siguen a salvo en este dispositivo; se reintentará.';
 }
 
 export function crearSincronizador({ sesion, puente, almacen = globalThis.localStorage, indexedDB = globalThis.indexedDB, ventana = globalThis.window, ahora = () => Date.now(),
-  retardo = 1500, intervalo = 5 * 60 * 1000, crearNube = o => crearNubeFirestore(o), alOfrecer = null, esperaReintento = n => Math.min(5000 * Math.pow(2, Math.max(0, n - 1)), ESPERA_MAX_REINTENTO_MS) }) {
+  retardo = 1500, intervalo = 5 * 60 * 1000, esperaPausa = 20000, crearNube = o => crearNubeFirestore(o), alOfrecer = null, esperaReintento = n => Math.min(5000 * Math.pow(2, Math.max(0, n - 1)), ESPERA_MAX_REINTENTO_MS) }) {
   const estado = crearAlmacenEstado({ activo: false, soloObservacion: false, enLinea: !ventana || !ventana.navigator || ventana.navigator.onLine !== false });
   let uid = null, sombra = null, motor = null, nube = null, backend = null, pararEscucha = null;
   let registrosSombra = new Map(), generacion = 0, corriendo = null, sucio = false, pendienteOpc = null, timer = null, reintento = null, intentos = 0;
   let decisiones = [], confirmacion = null, ultimoInforme = null, ultimoPend = null, recuperando = false, activando = false, cambiando = false, arrancando = null, ofrecido = '', flagPrevio;
   let intento = null, ultimoDesde = 0;   // intento = {u, valor, desde}: un cambio del interruptor cuyo resultado en la cuenta NO se supo (se agotó la espera)
+  let bloqueado = '';                    // uid de la cuenta que se está ELIMINANDO: mientras dure, nada inicia ni escribe en su nube (ver pausarParaEliminar)
+  let cambioFin = null, finCambio = null;  // promesa que se cumple cuando termina activar()/desactivar() en curso
 
   const seguro = f => { try { return f(); } catch (e) { return undefined; } };
   const leer = () => (puente.leerEstadoSync ? puente.leerEstadoSync() : puente.leerEstado());
   const aplicar = x => (puente.aplicarSync ? puente.aplicarSync(x) : puente.aplicarEstado(x));
   const enLinea = () => !ventana || !ventana.navigator || ventana.navigator.onLine !== false;
   const localRegs = () => aRegistros(leer()).registros;
+  /* Los datos locales son del DISPOSITIVO. Si ya se sincronizaron con OTRA cuenta (y hay datos aquí), esta no los recibe sin que la persona lo confirme. */
+  const datosDeOtraCuenta = u => { const o = origenDeDatos(almacen); return !!o && o !== u && !seguro(() => puente.dispositivoVacio && puente.dispositivoVacio()); };
 
   async function refrescarPendientes() {
     if (!sombra) return null;
     try {
-      const { registros } = await sombra.cargar();
+      const { registros, meta } = await sombra.cargar();
+      if (meta && meta.vinculada && uid) ponerOrigen(uid, almacen);   // los datos de este dispositivo ya están vinculados con ESTA cuenta
       registrosSombra = registros;
       ultimoPend = calcularPendientes(localRegs(), registrosSombra);
       estado.poner({ pendientes: ultimoPend.total });
@@ -127,13 +132,15 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
     if (errores.length || fallo) {
       intentos++;
       const noTransitorio = errores.some(x => x && x.codigo === 'permission-denied');
+      // un permission-denied puede significar «esta cuenta se está eliminando»: se pregunta al servidor para frenar la sincronización de inmediato (si es así, alCambiarSesion la detiene)
+      if (noTransitorio && typeof sesion.verificarEstadoCuenta === 'function') seguro(() => Promise.resolve(sesion.verificarEstadoCuenta()).catch(() => {}));
       reintento = setTimeout(() => { if (mia === generacion) sincronizarAhora(); }, noTransitorio ? ESPERA_MAX_REINTENTO_MS : esperaReintento(intentos));
     } else intentos = 0;
     return informe;
   }
 
   function sincronizarAhora(opc = {}) {
-    if (!uid || !motor) return Promise.resolve(null);
+    if (!uid || !motor || bloqueado) return Promise.resolve(null);
     if (corriendo) { sucio = true; if (opc && Object.keys(opc).length) pendienteOpc = { ...(pendienteOpc || {}), ...opc }; return corriendo; }
     const mia = generacion;
     corriendo = (async () => {
@@ -154,7 +161,7 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
 
   function programar(ms) {
     clearTimeout(timer);
-    timer = setTimeout(async () => { timer = null; if (!uid) return; await refrescarPendientes(); sincronizarAhora(); }, ms);
+    timer = setTimeout(async () => { timer = null; if (!uid || bloqueado) return; await refrescarPendientes(); sincronizarAhora(); }, ms);
   }
 
   /* ---------- escucha en vivo: cambios de OTROS dispositivos ---------- */
@@ -178,6 +185,7 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
 
   async function arrancar(nuevoUid) {
     detener();
+    if (bloqueado) return null;                    // se está eliminando una cuenta: no se inicia ninguna sincronización
     const mia = ++generacion;
     uid = nuevoUid;
     estado.poner({ activo: true, soloObservacion: false, pendientes: 0, errores: 0, decisiones: 0, limitado: false, mensajeError: '', sincronizando: true });
@@ -193,7 +201,7 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
       // La instantánea de la Fase 0 (o cualquier sombra de una vinculación que no llegó a terminar) NO es un acuerdo con la nube: se descarta y se
       // vuelve a empezar por la primera vinculación, que fusiona con cuidado. Descartarla no toca ningún dato de la persona.
       if (!cargado.meta.vinculada && (cargado.meta.fase0 || cargado.registros.size)) { await s.vaciar(); }
-      if (mia !== generacion) return null;
+      if (mia !== generacion || bloqueado) return null;
       sombra = s;
       nube = crearNube({ fb, uid: nuevoUid });
       motor = crearMotor({
@@ -224,6 +232,13 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
   function alCambiarSesion(s) {
     const u = s && s.usuario && s.estado === 'listo' ? s.usuario.uid : null;
     if (!u) { if (uid && !(s && s.usuario)) detener(); if (!(s && s.usuario)) { flagPrevio = undefined; ofrecido = ''; } return; }
+    // Cuenta en eliminación (aquí, en otro dispositivo o en un intento que no terminó): NO se sincroniza ni se arranca nada. Si la nube ya se borró ('deleted'),
+    // este dispositivo olvida la copia de control y el interruptor (los datos locales no se tocan). Si la eliminación se cancela, la sesión vuelve a ser normal y esto continúa.
+    if (s.eliminacion) {
+      if (uid === u) { const n = nube; if (n && typeof n.cerrar === 'function') seguro(() => n.cerrar()); detener(); }
+      if (s.eliminacion.status === 'deleted' && !s.eliminacion.propia && betaActiva(u, almacen)) { olvidarCuenta(u).catch(() => {}); seguro(() => puente.toast && puente.toast('Esta cuenta se eliminó desde otro dispositivo, así que la sincronización se apagó aquí. Tus datos de este dispositivo siguen aquí.')); }
+      return;
+    }
     const flag = sincronizacionDelPerfil(s.perfil);
     const previo = flagPrevio; flagPrevio = flag === undefined ? previo : flag;
     if (intento && intento.u !== u) intento = null;          // otra cuenta: el intento de la anterior ya no aplica
@@ -234,6 +249,10 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
         // la cuenta dice que la sincronización está APAGADA (otro dispositivo la apagó mientras este estaba cerrado): no se inicia una sincronización que la cuenta no respalda
         ponerBeta(u, false, almacen);
         seguro(() => puente.toast && puente.toast('La sincronización está apagada en tu cuenta, así que aquí también se apagó. Tus datos siguen aquí.'));
+      } else if (betaActiva(u, almacen) && datosDeOtraCuenta(u)) {
+        // esta cuenta tenía la sincronización encendida aquí, pero los datos del dispositivo se sincronizaron después con OTRA cuenta: no se mezclan solos; se ofrece y decide la persona
+        if (uid) detener();
+        if (alOfrecer && ofrecido !== u) { ofrecido = u; seguro(() => alOfrecer(u)); }
       } else if (betaActiva(u, almacen)) { arrancando = arrancar(u).catch(() => estado.poner({ errores: 1 })); }
       else {
         if (uid) detener();
@@ -246,6 +265,7 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
     }
   }
   seguro(() => { sesion.suscribir(alCambiarSesion); alCambiarSesion(sesion.instantanea()); });
+  seguro(() => { if (typeof sesion.antesDeEliminar === 'function') sesion.antesDeEliminar(u => pausarParaEliminar(u)); });   // «Eliminar cuenta» pausa esta sincronización antes de borrar nada
   const reevaluar = () => seguro(() => alCambiarSesion(sesion.instantanea()));
 
   /* Guarda el interruptor en la cuenta y SOLO termina bien si la nube lo confirmó; si no, lanza el error real (red, permisos, sesión…).
@@ -260,6 +280,52 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
   const nuevoDesde = () => { ultimoDesde = Math.max(+ahora() || Date.now(), ultimoDesde + 1); return ultimoDesde; };
   const avisar = msg => seguro(() => puente.toast && puente.toast(msg));
   const sinConfirmar = e => aCloudError(e).code === 'sin-confirmar';
+  const iniciarCambio = () => { cambioFin = new Promise(r => { finCambio = r; }); };
+  const terminarCambio = () => { const f = finCambio; cambioFin = null; finCambio = null; if (f) f(); };
+  const sinCuenta = () => new Error('Se está eliminando tu cuenta: no se puede cambiar la sincronización ahora.');
+
+  /* ELIMINAR LA CUENTA mientras se sincroniza. Lo llama session.eliminarCuenta() ANTES de borrar nada en la nube. Hace, en orden:
+   *  1) bloquea esa cuenta: no arranca ni se programa ninguna pasada nueva, ni se puede activar/apagar el interruptor;
+   *  2) cierra el acceso a la nube de esa cuenta (lo que una pasada en vuelo intente escribir después ya no sale) y detiene escucha y temporizadores;
+   *  3) espera a que termine la pasada que estaba en curso y el cambio de interruptor que estuviera esperando la respuesta de la nube.
+   * Si no termina a tiempo lanza un error y la cuenta NO se elimina. Devuelve la función que levanta el bloqueo (y, si la cuenta sigue
+   * existiendo con sus datos en la nube, vuelve a iniciar la sincronización como estaba). Si la nube sí se borró, no se reanuda. */
+  async function pausarParaEliminar(u, limiteMs = esperaPausa) {
+    if (typeof u !== 'string' || !u) return null;
+    bloqueado = u;
+    const levantar = (res = {}) => {
+      if (bloqueado !== u) return;
+      bloqueado = '';
+      const s = seguro(() => sesion.instantanea());
+      if (res && res.bloqueada && !res.borrada) return;   // la cuenta sigue bloqueada en el servidor: la sesión muestra el aviso y la sincronización continúa cuando se cancele la eliminación
+      if (res && res.borrada) {
+        // La nube de esa cuenta ya se vació (y con ella la marca del interruptor): NO se reanuda, porque volvería a subir lo local sin que la persona lo decida.
+        // El interruptor local queda apagado (así un aviso atrasado del perfil tampoco la reinicia); los datos de este dispositivo no se tocan.
+        ponerBeta(u, false, almacen);
+        if (origenDeDatos(almacen) === u) ponerOrigen('', almacen);   // su nube ya no existe: los datos de este dispositivo vuelven a ser solo del dispositivo
+        if (s && s.usuario && s.usuario.uid === u) avisar('Se borró tu información de la nube pero tu cuenta no pudo eliminarse. La sincronización quedó apagada; puedes volver a activarla desde Mi cuenta. Tus datos de este dispositivo siguen aquí.');
+        return;
+      }
+      if (s && s.usuario && s.usuario.uid === u && betaActiva(u, almacen) && uid !== u) arrancando = arrancar(u).catch(() => estado.poner({ errores: 1 }));
+    };
+    try {
+      const n = nube;
+      intento = intento && intento.u === u ? null : intento;
+      if (uid === u || n) { if (n && typeof n.cerrar === 'function') seguro(() => n.cerrar()); detener(); }
+      let t;
+      const limite = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('La sincronización no terminó a tiempo.')), limiteMs); });
+      try {
+        await Promise.race([(async () => {
+          if (arrancando) await arrancando.catch(() => {});
+          while (corriendo) await corriendo.catch(() => {});
+          if (cambioFin) await cambioFin;
+          if (arrancando) await arrancando.catch(() => {});
+        })(), limite]);
+      } finally { clearTimeout(t); }
+      if (uid || nube) { const n2 = nube; if (n2 && typeof n2.cerrar === 'function') seguro(() => n2.cerrar()); detener(); }   // por si algo arrancó mientras se esperaba
+    } catch (e) { levantar(); throw e; }
+    return levantar;
+  }
 
   /* Respuestas TARDÍAS. Si se agotó la espera, la cuenta pudo guardar el cambio de todos modos (la respuesta se perdió o tardó). El intento queda
    * anotado con su marca `desde`: cuando la cuenta muestre justo esa marca, el cambio llegó y este dispositivo lo SIGUE (la cuenta manda), avisando.
@@ -296,6 +362,13 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
     } catch (e) { /* sin conexión: si el cambio llega más tarde, la escucha del perfil lo reconcilia */ }
   }
 
+  async function olvidarCuenta(u) {
+    ponerBeta(u, false, almacen);
+    if (origenDeDatos(almacen) === u) ponerOrigen('', almacen);   // la cuenta ya no existe: los datos locales vuelven a ser solo del dispositivo
+    if (uid === u) detener();
+    try { const b = backend || (indexedDB ? seguro(() => crearBackendIndexedDB(indexedDB)) : null) || crearBackendMemoria(); await crearSombra({ uid: u, backend: b }).vaciar(); } catch (e) { /* la copia de control es desechable */ }
+  }
+
   /* ---------- API ---------- */
   return {
     estado,
@@ -309,10 +382,17 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
     sincronizarAhora: (opc = {}) => sincronizarAhora({ sinEspera: true, ...opc }), // «Sincronizar ahora»: la persona pidió reintentar, no se respeta la espera por registro
     /* Activar: primero la CUENTA lo confirma y solo entonces se enciende aquí y se empieza a sincronizar. Si algo falla, no cambia nada
      * (ni el interruptor local, ni la cuenta, ni los datos) y el error explica por qué. */
-    async activar(u) {
+    async activar(u, opciones = {}) {
       if (typeof u !== 'string' || !u) throw new Error('Inicia sesión para activar la sincronización.');
       if (cambiando) throw ocupado();
-      cambiando = true; activando = true;
+      if (bloqueado) throw sinCuenta();
+      // Los datos locales son del DISPOSITIVO: si ya se sincronizaron con OTRA cuenta, no se suben a esta sin que la persona lo confirme (nada se toca antes)
+      if (datosDeOtraCuenta(u) && !(opciones && opciones.confirmarOtraCuenta)) {
+        const e = new Error('Los datos de este dispositivo se sincronizaron antes con OTRA cuenta de UniTrack. Si activas la sincronización aquí, se subirán a esta cuenta. Confírmalo solo si esos datos son tuyos; no se cambió nada.');
+        e.codigo = 'datos-de-otra-cuenta';
+        throw e;
+      }
+      cambiando = true; activando = true; iniciarCambio();
       let verificar = false;
       try {
         if (!enLinea()) throw new Error('No se pudo activarla: no hay conexión y la cuenta tiene que confirmarlo. ' + QUEDA.activar);
@@ -332,11 +412,11 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
         }
         // la cuenta ya lo confirmó. Si mientras tanto se cerró la sesión o entró otra cuenta, aquí solo queda anotado (por cuenta): se iniciará cuando esa cuenta vuelva
         const vigente = seguro(() => sesion.instantanea());
-        if (!vigente || !vigente.usuario || vigente.usuario.uid !== u) return { ok: true, sinIniciar: true, errores: [], decisiones: [], informativos: [] };
+        if (!vigente || !vigente.usuario || vigente.usuario.uid !== u || bloqueado) return { ok: true, sinIniciar: true, errores: [], decisiones: [], informativos: [] };
         arrancando = arrancar(u);
         return await arrancando;
       } finally {
-        activando = false; cambiando = false;
+        activando = false; cambiando = false; terminarCambio();
         reevaluar();                                  // la sesión pudo cambiar mientras se esperaba: se atiende la cuenta actual
         if (verificar) verificarIntento(u);
       }
@@ -345,7 +425,8 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
     async desactivar(u) {
       if (typeof u !== 'string' || !u) throw new Error('Inicia sesión para cambiar la sincronización.');
       if (cambiando) throw ocupado();
-      cambiando = true;
+      if (bloqueado) throw sinCuenta();
+      cambiando = true; iniciarCambio();
       let verificar = false;
       try {
         if (!enLinea()) throw new Error('No se pudo apagarla: no hay conexión y la cuenta tiene que confirmarlo. ' + QUEDA.apagar);
@@ -363,17 +444,14 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
         }
         if (uid === u) detener(); // los datos locales y lo ya guardado en la nube no se tocan; la sombra se conserva como base para cuando se vuelva a activar
       } finally {
-        cambiando = false;
+        cambiando = false; terminarCambio();
         reevaluar();
         if (verificar) verificarIntento(u);
       }
     },
+    pausarParaEliminar,
     /* Fin de la cuenta (eliminada): se borra la copia de control de este dispositivo y el interruptor. */
-    async olvidar(u) {
-      ponerBeta(u, false, almacen);
-      if (uid === u) detener();
-      try { const b = backend || (indexedDB ? seguro(() => crearBackendIndexedDB(indexedDB)) : null) || crearBackendMemoria(); await crearSombra({ uid: u, backend: b }).vaciar(); } catch (e) { /* la copia de control es desechable */ }
-    },
+    olvidar: u => olvidarCuenta(u),
     /* Decisiones pendientes, ya traducidas a texto, y cómo resolverlas. */
     decisiones: () => decisiones.slice(),
     decisionesTexto: () => describirDecisiones(decisiones, { nombreMateria: id => { const S = seguro(() => puente.leerEstado()); const m = S && (S.subjects || []).find(x => x.id === id); return m ? m.name : ''; } }),
@@ -387,6 +465,7 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
       try {
         const s = await sesion.esperarListo(10000);
         if (!s.usuario) return { estado: 'sin-sesion' };
+        if (s.eliminacion) return { estado: 'error', mensaje: s.aviso || 'Esta cuenta se está eliminando: no se puede recuperar su información ahora.' };
         if (s.estado !== 'listo' || s.perfilPendiente) return { estado: 'error', mensaje: s.aviso || 'No se pudo leer tu perfil de la nube. Revisa tu conexión e inténtalo de nuevo.' };
         const u = s.usuario.uid, flag = sincronizacionDelPerfil(s.perfil);
         if (flag === true || (flag !== false && betaActiva(u, almacen))) {

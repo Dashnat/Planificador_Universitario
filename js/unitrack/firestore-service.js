@@ -181,17 +181,42 @@ export function observarPerfil(fb, uid, alDato, alError) {
 
 /* ---------- eliminación de la información de una cuenta ---------- */
 
+/* Espera a que el servidor haya CONFIRMADO todas las escrituras que este dispositivo dejó pendientes (el SDK las encola cuando la red es lenta o
+ * no hay red y las envía después). Se usa antes de borrar una cuenta: una escritura que llegara DESPUÉS del borrado volvería a crear documentos.
+ * Si no se confirman a tiempo lanza un error (no se puede garantizar el orden) y quien llama NO debe borrar nada. Si el SDK no ofrece
+ * `waitForPendingWrites` devuelve {verificado:false}. */
+export async function esperarEscriturasPendientes(fb, ms = 15000) {
+  const F = fb.mods.fs;
+  if (typeof F.waitForPendingWrites !== 'function') return { verificado: false };
+  let t;
+  try {
+    await Promise.race([F.waitForPendingWrites(fb.db), new Promise((_, rej) => { t = setTimeout(() => rej(new CloudError('unavailable', 'Hay cambios que todavía no se confirmaron en la nube.')), ms); })]);
+  } catch (e) { throw aCloudError(e); } finally { clearTimeout(t); }
+  return { verificado: true };
+}
+
+/* Las operaciones de borrado no deben quedarse colgadas para siempre: sin conexión, el SDK deja un lote en cola y su promesa no termina hasta que vuelve
+ * la red. Si se agota el tiempo se informa (el lote sigue en la cola y es inofensivo: solo borra, y con la cuenta bloqueada nadie puede crear). */
+const conTiempo = (promesa, ms, mensaje) => new Promise((res, rej) => {
+  const t = setTimeout(() => rej(new CloudError('unavailable', mensaje || 'La nube no respondió a tiempo.')), ms);
+  Promise.resolve(promesa).then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+});
+export const LIMITE_BORRADO_MS = 30000;
+/* Lee una colección o un documento pidiendo el SERVIDOR (si el SDK lo ofrece): verificar un borrado con la copia local del SDK no prueba nada. */
+const leerColeccionServidor = (F, ref) => (typeof F.getDocsFromServer === 'function' ? F.getDocsFromServer(ref) : F.getDocs(ref));
+
 /* Borra TODO lo que UniTrack guardó de esa cuenta en Firestore: los registros de las colecciones privadas y, al final, el perfil users/{uid}.
- * Después lo VERIFICA volviendo a leer: si queda algo (o no se puede comprobar) lanza un error y NO da el borrado por hecho. Nunca toca datos
- * locales ni documentos institucionales. Las reglas permiten a la persona borrar solo lo suyo. */
-export async function eliminarDatosDeUsuario(fb, uid) {
+ * Después lo VERIFICA volviendo a leer DEL SERVIDOR: si queda algo (o no se puede comprobar) lanza un error y NO da el borrado por hecho. Nunca toca datos
+ * locales ni documentos institucionales. Las reglas permiten a la persona borrar solo lo suyo. Se llama con la cuenta ya BLOQUEADA
+ * (marcarEliminacion): nadie puede crear nada nuevo mientras se borra. Es repetible: borrar lo que ya no existe no es un error. */
+export async function eliminarDatosDeUsuario(fb, uid, { limiteMs = LIMITE_BORRADO_MS } = {}) {
   const id = uidActivo(fb, uid);
   const F = fb.mods.fs;
   const colecciones = Object.values(USER_COLLECTIONS);
   const pendientes = [];
   for (const c of colecciones) {
     try {
-      const s = await F.getDocs(F.collection(fb.db, 'users', id, c));
+      const s = await conTiempo(leerColeccionServidor(F, F.collection(fb.db, 'users', id, c)), limiteMs, 'No se pudo leer tu información de la nube a tiempo.');
       s.forEach(d => pendientes.push([c, d.id]));
     } catch (e) { throw aCloudError(e); }
   }
@@ -200,22 +225,95 @@ export async function eliminarDatosDeUsuario(fb, uid) {
     const trozo = pendientes.slice(i, i + TAM_LOTE);
     const lote = F.writeBatch(fb.db);
     trozo.forEach(([c, d]) => lote.delete(F.doc(fb.db, 'users', id, c, d)));
-    try { await lote.commit(); borrados += trozo.length; } catch (e) { const err = aCloudError(e); err.borrados = borrados; throw err; }
+    try { await conTiempo(lote.commit(), limiteMs, 'La nube no confirmó el borrado a tiempo.'); borrados += trozo.length; } catch (e) { const err = aCloudError(e); err.borrados = borrados; throw err; }
   }
-  try { await F.deleteDoc(F.doc(fb.db, 'users', id)); } catch (e) { const err = aCloudError(e); err.borrados = borrados; throw err; }
-  // verificación: nada debe quedar
+  try { await conTiempo(F.deleteDoc(F.doc(fb.db, 'users', id)), limiteMs, 'La nube no confirmó el borrado del perfil a tiempo.'); } catch (e) { const err = aCloudError(e); err.borrados = borrados; throw err; }
+  // verificación (en el servidor): nada debe quedar. Un fallo aquí ya lleva orrados: el borrado SÍ se intentó.
+  const falla = e => { const err = aCloudError(e); err.borrados = borrados; return err; };
   for (const c of colecciones) {
     let quedan;
-    try { const s = await F.getDocs(F.collection(fb.db, 'users', id, c)); quedan = s.size; } catch (e) { throw aCloudError(e); }
-    if (quedan > 0) throw new CloudError('eliminacion-incompleta', 'Quedaron ' + quedan + ' registros en «' + c + '» después de borrar.');
+    try { const s = await conTiempo(leerColeccionServidor(F, F.collection(fb.db, 'users', id, c)), limiteMs, 'No se pudo comprobar el borrado a tiempo.'); quedan = s.size; } catch (e) { throw falla(e); }
+    if (quedan > 0) throw falla(new CloudError('eliminacion-incompleta', 'Quedaron ' + quedan + ' registros en «' + c + '» después de borrar.'));
   }
   try {
-    const p = await F.getDoc(F.doc(fb.db, 'users', id));
+    const p = await conTiempo(typeof F.getDocFromServer === 'function' ? F.getDocFromServer(F.doc(fb.db, 'users', id)) : F.getDoc(F.doc(fb.db, 'users', id)), limiteMs, 'No se pudo comprobar el borrado del perfil a tiempo.');
     if (p.exists()) throw new CloudError('eliminacion-incompleta', 'El perfil de la cuenta sigue en la nube después de borrarlo.');
-  } catch (e) { throw aCloudError(e); }
+  } catch (e) { throw falla(e); }
   return { documentos: borrados + 1 };
 }
 
+/* ---------- bloqueo global de la eliminación: accountState/{uid} (ver firestore.rules) ----------
+ * Es el ÚNICO mecanismo que protege a una cuenta frente a otros dispositivos y a tokens todavía vigentes: mientras exista, las reglas rechazan cualquier
+ * creación o modificación del perfil y de los registros. Se escribe con transacciones (sin conexión FALLAN sin dejar nada en cola). */
+const refEstado = (fb, id) => fb.mods.fs.doc(fb.db, 'accountState', id);
+const aEstado = d => (d && (d.status === 'deleting' || d.status === 'deleted') ? { status: d.status, device: String(d.device || ''), startedAt: d.startedAt || null } : null);
+
+/* Lee el estado de la cuenta del SERVIDOR (null = normal, sin eliminación). Un error (sin conexión…) se lanza: no se confunde con «no hay bloqueo». */
+export async function leerEstadoCuenta(fb, uid) {
+  const id = uidActivo(fb, uid);
+  const F = fb.mods.fs;
+  try {
+    const s = await (typeof F.getDocFromServer === 'function' ? F.getDocFromServer(refEstado(fb, id)) : F.getDoc(refEstado(fb, id)));
+    return s.exists() ? aEstado(s.data()) : null;
+  } catch (e) { throw aCloudError(e); }
+}
+
+/* Escucha el estado en vivo: otro dispositivo que empiece (o cancele) la eliminación se nota sin recargar. alDato(estado|null); alError(CloudError). */
+export function observarEstadoCuenta(fb, uid, alDato, alError) {
+  const id = uidActivo(fb, uid);
+  const F = fb.mods.fs;
+  return F.onSnapshot(refEstado(fb, id),
+    s => { const m = s.metadata || {}; try { alDato(s.exists() ? aEstado(s.data()) : null, { desdeCache: !!m.fromCache }); } catch (e) { /* el consumidor no corta la escucha */ } },
+    e => { try { if (alError) alError(aCloudError(e)); } catch (e2) { /* nada */ } });
+}
+
+async function transaccionEstado(fb, uid, cuerpo) {
+  const id = uidActivo(fb, uid);
+  const F = fb.mods.fs;
+  if (typeof F.runTransaction !== 'function') throw new CloudError('sin-servicio', 'La cuenta no está disponible en este momento.');
+  // Dos dispositivos pueden cambiar el estado a la vez. El servidor comprueba las REGLAS antes que la contención: quien llega segundo, con una lectura ya vieja,
+  // recibe permission-denied (no «abortada», que el SDK reintenta solo). Por eso un permission-denied se reintenta desde cero (la lectura nueva ve lo que
+  // hizo el otro y decide bien: sumarse, o ya está hecho). Un rechazo de verdad (otra cuenta, reglas sin publicar) se repite igual y termina en el error.
+  let ultimo;
+  for (let intento = 0; intento < 3; intento++) {
+    try { return await F.runTransaction(fb.db, async tx => { const s = await tx.get(refEstado(fb, id)); return cuerpo(tx, s.exists() ? s.data() : null, refEstado(fb, id), F); }); }
+    catch (e) { ultimo = aCloudError(e); if (ultimo.code !== 'permission-denied') throw ultimo; }
+  }
+  throw ultimo;
+}
+
+/* Paso 1 de la eliminación: pone la cuenta en «deleting». Idempotente: si ya estaba en 'deleting' (otro dispositivo, o un intento que se interrumpió) la
+ * toma; si ya estaba en 'deleted' lo devuelve. Devuelve {status, nueva}. */
+export function marcarEliminacion(fb, uid, dispositivo) {
+  const device = String(dispositivo || 'desconocido').slice(0, 40) || 'desconocido';
+  return transaccionEstado(fb, uid, (tx, actual, ref, F) => {
+    if (actual && actual.status === 'deleted') return { status: 'deleted', nueva: false };
+    if (actual) { tx.update(ref, { schemaVersion: 1, status: 'deleting', startedAt: actual.startedAt, updatedAt: F.serverTimestamp(), device }); return { status: 'deleting', nueva: false }; }
+    tx.set(ref, { schemaVersion: 1, status: 'deleting', startedAt: F.serverTimestamp(), updatedAt: F.serverTimestamp(), device });
+    return { status: 'deleting', nueva: true };
+  });
+}
+
+/* Paso final de los datos: 'deleting' → 'deleted' (la lápida). Solo después de borrar y verificar. */
+export function completarEliminacion(fb, uid, dispositivo) {
+  const device = String(dispositivo || 'desconocido').slice(0, 40) || 'desconocido';
+  return transaccionEstado(fb, uid, (tx, actual, ref, F) => {
+    if (!actual) throw new CloudError('sin-estado', 'La eliminación de esta cuenta no está en curso.');
+    if (actual.status === 'deleted') return { status: 'deleted' };
+    tx.update(ref, { schemaVersion: 1, status: 'deleted', startedAt: actual.startedAt, updatedAt: F.serverTimestamp(), device });
+    return { status: 'deleted' };
+  });
+}
+
+/* Cancela una eliminación que no terminó: la cuenta vuelve a su estado normal. Una cuenta en 'deleted' NO se puede reabrir (sus datos ya no existen). */
+export function cancelarEliminacion(fb, uid) {
+  return transaccionEstado(fb, uid, (tx, actual, ref) => {
+    if (!actual) return { status: null };
+    if (actual.status === 'deleted') throw new CloudError('eliminacion-irreversible', 'La información de la nube de esta cuenta ya se eliminó: ya no se puede cancelar. Solo falta eliminar el acceso.');
+    tx.delete(ref);
+    return { status: null };
+  });
+}
 /* ---------- registros sincronizados: users/{uid}/<colección>/{id} ---------- */
 
 export async function leerColeccion(fb, uid, coleccion) {

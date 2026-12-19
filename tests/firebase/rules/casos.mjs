@@ -218,3 +218,54 @@ for (const col of INSTITUCIONALES) {
 c('institucional · documentos anidados: se leen', 'ana', 'get', 'institutionalCalendar/2026/eventos/e1', true, { siembra: [{ ruta: 'institutionalCalendar/2026/eventos/e1', datos: { x: 1 } }] });
 c('institucional · documentos anidados: NO se escriben', 'ana', 'create', 'institutionalCalendar/2026/eventos/e1', false, { datos: { x: 1 } });
 c('institucional · el pensum personal NO está en la colección institucional pensums', 'ana', 'create', 'pensums/mio', false, { datos: sobre('mio') });
+
+/* ---------- bloqueo global de la eliminación de una cuenta: accountState/{uid} ---------- */
+// startedAt se siembra con '@fecha0' (una hora fija) para poder comprobar que NO cambia al actualizar el estado.
+const estado = (x = {}) => ({ schemaVersion: 1, status: 'deleting', startedAt: '@fecha0', updatedAt: '@ts', device: 'd-aaaaaaaaaaaa', ...x });
+const nuevoEstado = (x = {}) => estado({ startedAt: '@ts', ...x });
+const EST = (st = 'deleting', uid = 'ana') => ({ ruta: `accountState/${uid}`, datos: estado({ status: st }) });
+c('estado · el dueño inicia la eliminación (deleting)', 'ana', 'create', 'accountState/ana', true, { datos: nuevoEstado() });
+c('estado · no se puede crear ya en deleted', 'ana', 'create', 'accountState/ana', false, { datos: nuevoEstado({ status: 'deleted' }) });
+c('estado · estado desconocido', 'ana', 'create', 'accountState/ana', false, { datos: nuevoEstado({ status: 'cancelled' }) });
+c('estado · otro estudiante NO bloquea la cuenta de ana', 'beto', 'create', 'accountState/ana', false, { datos: nuevoEstado() });
+c('estado · sin sesión NO crea estados', 'anon', 'create', 'accountState/ana', false, { datos: nuevoEstado() });
+c('estado · campo extra', 'ana', 'create', 'accountState/ana', false, { datos: nuevoEstado({ role: 'admin' }) });
+c('estado · falta device', 'ana', 'create', 'accountState/ana', false, { datos: sin(nuevoEstado(), 'device') });
+c('estado · device vacío', 'ana', 'create', 'accountState/ana', false, { datos: nuevoEstado({ device: '' }) });
+c('estado · device de 41 caracteres', 'ana', 'create', 'accountState/ana', false, { datos: nuevoEstado({ device: 'x'.repeat(41) }) });
+c('estado · startedAt puesto por el cliente', 'ana', 'create', 'accountState/ana', false, { datos: nuevoEstado({ startedAt: '@fecha0' }) });
+c('estado · updatedAt puesto por el cliente', 'ana', 'create', 'accountState/ana', false, { datos: nuevoEstado({ updatedAt: '@fecha0' }) });
+c('estado · schemaVersion distinta de 1', 'ana', 'create', 'accountState/ana', false, { datos: nuevoEstado({ schemaVersion: 2 }) });
+c('estado · el dueño lo lee', 'ana', 'get', 'accountState/ana', true, { siembra: [EST()] });
+c('estado · otro estudiante NO lo lee', 'beto', 'get', 'accountState/ana', false, { siembra: [EST()] });
+c('estado · sin sesión NO lo lee', 'anon', 'get', 'accountState/ana', false, { siembra: [EST()] });
+c('estado · no se pueden listar', 'ana', 'list', 'accountState', false, { siembra: [EST()] });
+c('estado · deleting → deleting (otro dispositivo continúa la eliminación)', 'ana', 'update', 'accountState/ana', true, { siembra: [EST()], cambios: { device: 'd-bbbbbbbbbbbb', updatedAt: '@ts' } });
+c('estado · deleting → deleted', 'ana', 'update', 'accountState/ana', true, { siembra: [EST()], cambios: { status: 'deleted', updatedAt: '@ts' } });
+c('estado · deleted NO vuelve a deleting', 'ana', 'update', 'accountState/ana', false, { siembra: [EST('deleted')], cambios: { status: 'deleting', updatedAt: '@ts' } });
+c('estado · deleted NO se modifica', 'ana', 'update', 'accountState/ana', false, { siembra: [EST('deleted')], cambios: { device: 'd-bbbbbbbbbbbb', updatedAt: '@ts' } });
+c('estado · startedAt no puede cambiar', 'ana', 'update', 'accountState/ana', false, { siembra: [EST()], cambios: { startedAt: '@ts', updatedAt: '@ts' } });
+c('estado · otro estudiante NO lo modifica', 'beto', 'update', 'accountState/ana', false, { siembra: [EST()], cambios: { status: 'deleted', updatedAt: '@ts' } });
+c('estado · se puede CANCELAR mientras está en deleting (borrarlo)', 'ana', 'delete', 'accountState/ana', true, { siembra: [EST()] });
+c('estado · la lápida (deleted) NO se puede borrar', 'ana', 'delete', 'accountState/ana', false, { siembra: [EST('deleted')] });
+c('estado · otro estudiante NO cancela la eliminación', 'beto', 'delete', 'accountState/ana', false, { siembra: [EST()] });
+c('estado · sin sesión NO cancela la eliminación', 'anon', 'delete', 'accountState/ana', false, { siembra: [EST()] });
+c('estado · el bloqueo de ana NO afecta a beto (crea su perfil)', 'beto', 'create', 'users/beto', true, { siembra: [EST()], datos: perfil({ email: 'beto@example.com' }) });
+c('estado · una subruta del estado no existe', 'ana', 'create', 'accountState/ana/extra/x', false, { datos: nuevoEstado() });
+for (const st of ['deleting', 'deleted']) {
+  const E = EST(st);
+  c(`bloqueo (${st}) · NO se crea el perfil (no reaparece tras borrarlo)`, 'ana', 'create', 'users/ana', false, { siembra: [E], datos: perfil() });
+  c(`bloqueo (${st}) · NO se actualiza el perfil`, 'ana', 'update', 'users/ana', false, { siembra: [E, PERFIL_ANA], cambios: { career: 'Medicina', updatedAt: '@ts' } });
+  c(`bloqueo (${st}) · el perfil SÍ se puede borrar (la eliminación lo necesita)`, 'ana', 'delete', 'users/ana', true, { siembra: [E, PERFIL_ANA] });
+  c(`bloqueo (${st}) · el perfil se sigue pudiendo leer`, 'ana', 'get', 'users/ana', true, { siembra: [E, PERFIL_ANA] });
+  for (const col of COLECCIONES) {
+    const r = `users/ana/${col}/s1`;
+    c(`bloqueo (${st}) · ${col}: NO se crea un registro`, 'ana', 'create', r, false, { siembra: [E], datos: sobre('s1', { rev: 1, device: 'd-b' }) });
+    c(`bloqueo (${st}) · ${col}: NO se actualiza un registro (ni con la revisión siguiente)`, 'ana', 'set', r, false, { siembra: [E, { ruta: r, datos: sobre('s1', { rev: 1, device: 'd-a' }) }], datos: sobre('s1', { rev: 2, device: 'd-b' }) });
+    c(`bloqueo (${st}) · ${col}: NO se crea un registro sin rev (cliente antiguo)`, 'ana', 'create', r, false, { siembra: [E], datos: sobre('s1') });
+    c(`bloqueo (${st}) · ${col}: SÍ se borra un registro`, 'ana', 'delete', r, true, { siembra: [E, { ruta: r, datos: sobre('s1', { rev: 1 }) }] });
+    c(`bloqueo (${st}) · ${col}: se sigue pudiendo leer y listar`, 'ana', 'list', `users/ana/${col}`, true, { siembra: [E, { ruta: r, datos: sobre('s1', { rev: 1 }) }] });
+  }
+}
+c('sin bloqueo · el perfil se crea con normalidad (cuenta existente sin accountState)', 'ana', 'create', 'users/ana', true, { datos: perfil() });
+c('sin bloqueo · el estado de OTRA cuenta no impide escribir en la de ana', 'ana', 'create', 'users/ana/subjects/s1', true, { siembra: [EST('deleted', 'beto')], datos: sobre('s1', { rev: 1, device: 'd-a' }) });

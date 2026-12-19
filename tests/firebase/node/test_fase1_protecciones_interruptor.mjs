@@ -8,7 +8,7 @@
 // «otro dispositivo» = S.simularRemoto. No es Firebase real.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { betaActiva, ponerBeta } from '../../../js/unitrack/dispositivo.js';
+import { betaActiva, ponerBeta, ponerOrigen } from '../../../js/unitrack/dispositivo.js';
 import { crearSincronizador } from '../../../js/unitrack/sincronizador.js';
 import { CloudError } from '../../../js/unitrack/auth-errors.js';
 import { CLAVE, FB, REGISTRO, REGISTRO_B, esperar, memoria, mensaje, montar, pausa } from './apoyo-interruptor.mjs';
@@ -60,6 +60,7 @@ test('1 · apagar y entra OTRA cuenta que ya estaba sincronizando: la primera qu
     FB.opts.retenerRespuesta = true;
     const pendiente = mensaje(d.sync.desactivar(d.uid));
     await esperar(() => d.flagNube() === false);
+    ponerOrigen(uidB, d.almacen);                                         // los datos de este dispositivo son de B (con datos de otra cuenta no arrancaría sola: ver test_fase1_bloqueo_global_eliminacion L y M)
     await entrarB(d, uidB);
     await esperar(() => d.sync.activa(uidB)); await d.sync.esperarReposo();
     const estados = []; const baja = d.sync.estado.suscribir(e => estados.push(e.estado));

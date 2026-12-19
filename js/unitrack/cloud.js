@@ -22,6 +22,7 @@ import { metaEnAlmacen, metaVacia, sincronizar, vistaPrevia } from './sync-servi
 import { FOTO, comprimirImagen, dataUrlDeFoto, fotoDesdeDataUrl, validarFoto } from './foto.js';
 import { crearSincronizador } from './sincronizador.js';
 import { crearDecisionesUI } from './decisiones-ui.js';
+import { idDispositivo } from './dispositivo.js';
 
 export function crearContextoSync(puente, almacen) {
   const meta = metaEnAlmacen(almacen);
@@ -37,7 +38,7 @@ export function crearContextoSync(puente, almacen) {
 
 export function start(puente, opciones = {}) {
   const almacen = opciones.almacen || globalThis.localStorage;
-  const sesion = crearSesion({ cargarFirebase: () => getFirebase(opciones.importador), almacen, puente });
+  const sesion = crearSesion({ cargarFirebase: () => getFirebase(opciones.importador), almacen, puente, dispositivo: () => idDispositivo(almacen) });
   const ui = crearInterfaz({ sesion, puente });
   /* Fase 1 de la sincronización: OPCIONAL, por cuenta y apagada por defecto (interruptor «prueba beta» en Mi cuenta). Con ella activa, los datos de la
      persona se sincronizan entre sus dispositivos con el motor de la Fase 0 (fusión de tres vías, decisiones ante conflictos, copias de seguridad). */

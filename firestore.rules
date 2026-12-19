@@ -67,7 +67,9 @@ service cloud.firestore {
     }
 
     // «Sobre» de cada registro sincronizado. `rev` (revisión, entero que sube de 1 en 1) y `device` (identificador aleatorio del dispositivo
-    // que escribió) los usa el motor de sincronización v2; son opcionales para no romper al sincronizador manual anterior (apagado).
+    // que escribió) los usa el motor de sincronización v2; son opcionales para no romper al sincronizador manual anterior (apagado), que escribe sin `rev`.
+    // LÍMITE CONOCIDO: un cliente que omita `rev` se salta «comparar y cambiar»; el motor v2 lo envía siempre. Se hará obligatorio cuando se retire el
+    // sincronizador manual anterior (ver docs/FIREBASE-UNITRACK.md, auditoría de cuentas).
     function envelopeValid(d, docId) {
       return d.keys().hasOnly(['id', 'schemaVersion', 'updatedAt', 'deleted', 'data', 'rev', 'device'])
         && d.keys().hasAll(['id', 'schemaVersion', 'updatedAt', 'deleted', 'data'])
@@ -80,8 +82,7 @@ service cloud.firestore {
         && (!('device' in d) || (d.device is string && d.device.size() >= 1 && d.device.size() <= 40));
     }
 
-    // «Comparar y cambiar»: si el sobre trae `rev`, solo se acepta la revisión SIGUIENTE a la guardada (1 si el documento no existe o es anterior
-    // al motor v2). Si otro dispositivo escribió antes, la escritura se rechaza y el motor vuelve a leer y a fusionar: nadie pisa a nadie en silencio.
+    // «Comparar y cambiar»: si el sobre trae `rev`, solo se acepta la revisión SIGUIENTE a la guardada (1 si el documento no existe o es anterior al motor v2). Si otro dispositivo escribió antes, la escritura se rechaza y el motor vuelve a leer y a fusionar: nadie pisa a nadie en silencio.
     function revCreate(d) {
       return !('rev' in d) || d.rev == 1;
     }
@@ -93,17 +94,39 @@ service cloud.firestore {
       return docId.matches('^[A-Za-z0-9_-]{1,80}$');
     }
 
+    // ---------- bloqueo global de la eliminación de una cuenta: accountState/{uid} ----------
+    // Mientras exista accountState/{uid} NADIE (ningún dispositivo, ni con un token todavía vigente) puede crear ni modificar el perfil ni los
+    // registros de esa cuenta: solo borrarlos. Así, quien elimina la cuenta no compite con escrituras de otros dispositivos ni con un perfil que
+    // reaparece. Es el único estado del servidor del que dependen las reglas (cada escritura cuesta una lectura más: exists()).
+    //   status 'deleting' : eliminación en curso (se puede reintentar o CANCELAR: borrar este documento devuelve la cuenta a su estado normal)
+    //   status 'deleted'  : los datos ya se borraron; solo falta eliminar el acceso. No se puede cancelar ni modificar: es la lápida que impide
+    //                       que un token todavía vigente vuelva a crear datos de una cuenta eliminada.
+    function accountOpen(uid) {
+      return !exists(/databases/$(database)/documents/accountState/$(uid));
+    }
+
+    function stateShapeValid(d) {
+      return d.keys().hasOnly(['schemaVersion', 'status', 'startedAt', 'updatedAt', 'device'])
+        && d.keys().hasAll(['schemaVersion', 'status', 'startedAt', 'updatedAt', 'device'])
+        && d.schemaVersion == 1
+        && d.status in ['deleting', 'deleted']
+        && d.device is string && d.device.size() >= 1 && d.device.size() <= 40
+        && d.updatedAt == request.time;
+    }
+
     // ---------- perfil: users/{uid} ----------
     match /users/{uid} {
       allow get: if isOwner(uid);
       allow list: if false;
 
       allow create: if isOwner(uid)
+        && accountOpen(uid)
         && profileKeysAllowed(request.resource.data)
         && profileValuesValid(request.resource.data)
         && request.resource.data.createdAt == request.time;
 
       allow update: if isOwner(uid)
+        && accountOpen(uid)
         && profileKeysAllowed(request.resource.data)
         && profileValuesValid(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
@@ -119,12 +142,14 @@ service cloud.firestore {
         allow get, list: if isOwner(uid) && collAllowed();
 
         allow create: if isOwner(uid)
+          && accountOpen(uid)
           && collAllowed()
           && idValid(docId)
           && envelopeValid(request.resource.data, docId)
           && revCreate(request.resource.data);
 
         allow update: if isOwner(uid)
+          && accountOpen(uid)
           && collAllowed()
           && idValid(docId)
           && envelopeValid(request.resource.data, docId)
@@ -132,6 +157,27 @@ service cloud.firestore {
 
         allow delete: if isOwner(uid) && collAllowed();
       }
+    }
+
+    // ---------- estado de la cuenta (bloqueo de la eliminación): accountState/{uid} ----------
+    match /accountState/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      // iniciar la eliminación (solo en 'deleting': el estado final se alcanza únicamente desde 'deleting')
+      allow create: if isOwner(uid)
+        && stateShapeValid(request.resource.data)
+        && request.resource.data.status == 'deleting'
+        && request.resource.data.startedAt == request.time;
+
+      // reintentar desde otro dispositivo ('deleting' → 'deleting') o completar ('deleting' → 'deleted'); 'deleted' ya no se toca
+      allow update: if isOwner(uid)
+        && resource.data.status == 'deleting'
+        && stateShapeValid(request.resource.data)
+        && request.resource.data.startedAt == resource.data.startedAt;
+
+      // cancelar una eliminación que no terminó (solo mientras sigue en 'deleting')
+      allow delete: if isOwner(uid) && resource.data.status == 'deleting';
     }
 
     // ---------- datos institucionales: solo lectura para estudiantes con sesión ----------

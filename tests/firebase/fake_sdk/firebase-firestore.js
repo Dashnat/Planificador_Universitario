@@ -47,6 +47,7 @@ const ahoraNuevo = () => Date.now() + (++reloj);
 const aGuardable = (v, ms) => {
   if (esMarca(v)) return { __ms: ms };
   if (v instanceof Date) return { __ms: v.getTime() };
+  if (v && typeof v === 'object' && typeof v.toMillis === 'function') return { __ms: v.toMillis() };   // un Timestamp leído y devuelto tal cual (como hace el SDK real)
   if (Array.isArray(v)) return v.map(x => aGuardable(x, ms));
   if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = aGuardable(v[k], ms); return o; }
   return v;
@@ -89,6 +90,7 @@ function decidir(op, ruta, { existente = null, nuevo, ahora } = {}) {
     existente: existente === null ? null : aRegla(existente),
     nuevo: nuevo === undefined ? undefined : aRegla(aValoresDeRegla(nuevo, ahora, esMarca)),
     ahora,
+    leer: ruta => { const d = almacen()[ruta]; return d === undefined ? undefined : aRegla(d); },   // para exists() (accountState)
   });
   if (!r.permitido) { (S.denegados || (S.denegados = [])).push({ op, ruta, detalle: r.detalle }); throw error('permission-denied'); }
 }
@@ -160,19 +162,34 @@ S.simularRemoto = (ruta, cambios) => {
   fs[ruta] = nuevo; guardar('fs', fs);
   notificar(ruta, false);
 };
+/* Lo que haría otro dispositivo al BORRAR un documento (p. ej. cancelar una eliminación): sin pasar por las reglas de este. */
+S.simularRemotoBorrar = ruta => { const fs = almacen(); delete fs[ruta]; guardar('fs', fs); notificar(ruta, false); };
 S.reconectar = () => { for (const o of oyentes.slice()) emitir(o, false); };
 S.escuchasAbiertasAhora = () => oyentes.length;
-S.alReiniciar = () => { oyentes.length = 0; S.escuchasAbiertas = 0; compuertas.length = 0; };
+S.alReiniciar = () => { oyentes.length = 0; S.escuchasAbiertas = 0; compuertas.length = 0; escriturasEnCola.clear(); };
 
 export const deleteField = () => BORRAR_CAMPO;
 const BORRAR_CAMPO = { __deleteField: true };
 
-export async function setDoc(ref, datos) {
+function aplicarSetDoc(ref, datos) {
   const fs = almacen(), antes = fs[ref.ruta], ms = ahoraNuevo();
   decidir(antes === undefined ? 'create' : 'update', ref.ruta, { existente: antes === undefined ? null : antes, nuevo: datos, ahora: ms });
   fs[ref.ruta] = aGuardable(datos, ms); guardar('fs', fs);
   notificar(ref.ruta, true); notificar(ref.ruta, false);
 }
+/* Escrituras «en cola»: con S.opts.retenerEscritura el SDK ya aceptó el setDoc pero el servidor todavía NO lo recibió (red lenta o cortada); se aplica
+ * cuando se suelta la compuerta (S.liberar), con la sesión y las reglas de ESE momento, igual que el SDK real al reconectar. waitForPendingWrites espera a esas. */
+const escriturasEnCola = new Set();
+export async function setDoc(ref, datos) {
+  const espera = esperarCompuerta('retenerEscritura');
+  if (!espera) return aplicarSetDoc(ref, datos);
+  const p = espera.then(() => aplicarSetDoc(ref, datos));
+  escriturasEnCola.add(p);
+  const sacar = () => escriturasEnCola.delete(p);
+  p.then(sacar, sacar);
+  return p;
+}
+export function waitForPendingWrites() { return Promise.all([...escriturasEnCola].map(p => p.catch(() => {}))).then(() => undefined); }
 
 export async function updateDoc(ref, cambios) {
   const fs = almacen(), antes = fs[ref.ruta], ms = ahoraNuevo();
@@ -197,22 +214,38 @@ S.compuertasAbiertas = nombre => compuertas.filter(c => !nombre || c.nombre === 
 /* Transacción: igual que la real, solo termina si el «servidor» la confirma y sin conexión FALLA sin dejar nada en cola (a diferencia de updateDoc/setDoc
  * del SDK real, que sin conexión se encolan y llegan después). Las reglas se evalúan al hacer el commit, con la sesión de ESE momento. */
 export async function runTransaction(db, fn) {
+  // Como el SDK real, la transacción es OPTIMISTA: si un documento que leyó cambió antes del commit, se vuelve a ejecutar desde el principio (hasta 5 veces).
+  for (let intento = 0; ; intento++) {
+    const r = await unaTransaccion(fn, intento < 4);
+    if (r !== REINTENTAR) return r.valor;
+  }
+}
+const REINTENTAR = Symbol('reintentar');
+async function unaTransaccion(fn, puedeReintentar) {
   if (S.opts.offline) throw error('unavailable');
-  const ops = [];
+  const ops = [], leidos = new Map();
   const tx = {
-    get: ref => getDoc(ref),
+    get: async ref => { const r = await getDoc(ref); leidos.set(ref.ruta, JSON.stringify(almacen()[ref.ruta] === undefined ? null : almacen()[ref.ruta])); return r; },
     update(ref, cambios) { ops.push({ tipo: 'update', ref, cambios }); return tx; },
     set(ref, datos) { ops.push({ tipo: 'set', ref, datos }); return tx; },
+    delete(ref) { ops.push({ tipo: 'delete', ref }); return tx; },
   };
   const resultado = await fn(tx);
   const espera = esperarCompuerta('retenerCommit'); if (espera) await espera;
   if (S.opts.offline) throw error('unavailable');   // la conexión se cayó mientras esperaba: el commit nunca llegó
-  for (const o of ops) { if (o.tipo === 'update') await updateDoc(o.ref, o.cambios); else await setDoc(o.ref, o.datos); }
+  if (puedeReintentar) for (const [ruta, antes] of leidos) { const hoy = JSON.stringify(almacen()[ruta] === undefined ? null : almacen()[ruta]); if (hoy !== antes) return REINTENTAR; }
+  for (const o of ops) { if (o.tipo === 'update') await updateDoc(o.ref, o.cambios); else if (o.tipo === 'delete') await deleteDoc(o.ref); else await setDoc(o.ref, o.datos); }
   const respuesta = esperarCompuerta('retenerRespuesta'); if (respuesta) await respuesta;
-  return resultado;
+  return { valor: resultado };
 }
 /* Lectura «del servidor»; con S.opts.retenerLectura la respuesta tarda: ya se leyó, pero el resultado no vuelve hasta S.liberar('retenerLectura'). */
-export async function getDocFromServer(ref) { const r = await getDoc(ref); const espera = esperarCompuerta('retenerLectura'); if (espera) await espera; return r; }
+export async function getDocFromServer(ref) {
+  const r = await getDoc(ref);
+  // retenerLectura frena la relectura del PERFIL; el estado de la cuenta (accountState) tiene su propia compuerta (retenerEstado)
+  const espera = String(ref.ruta).startsWith('accountState/') ? esperarCompuerta('retenerEstado') : esperarCompuerta('retenerLectura');
+  if (espera) await espera;
+  return r;
+}
 
 export async function deleteDoc(ref) {
   const fs = almacen(), antes = fs[ref.ruta];

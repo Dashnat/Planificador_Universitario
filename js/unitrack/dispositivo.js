@@ -39,6 +39,19 @@ export function betaActiva(uid, almacen = globalThis.localStorage) {
   return typeof uid === 'string' && !!uid && leerBeta(almacen)[uid] === true;
 }
 
+/* Origen de los datos de este dispositivo: la cuenta con la que se vincularon por última vez. Los datos locales son del DISPOSITIVO (no de una cuenta): si otra
+ * persona inicia sesión aquí y activa la sincronización, se le subirían los datos que se sincronizaron con la primera. Por eso se recuerda y se pide confirmar. */
+export function origenDeDatos(almacen = globalThis.localStorage) {
+  try { const o = JSON.parse((almacen && almacen.getItem(STORAGE_KEYS.syncOrigen)) || 'null'); return o && typeof o.uid === 'string' ? o.uid : ''; } catch (e) { return ''; }
+}
+export function ponerOrigen(uid, almacen = globalThis.localStorage) {
+  try {
+    if (!uid) { almacen.removeItem(STORAGE_KEYS.syncOrigen); return true; }
+    if (origenDeDatos(almacen) === uid) return true;
+    almacen.setItem(STORAGE_KEYS.syncOrigen, JSON.stringify({ uid, desde: Date.now() })); return true;
+  } catch (e) { return false; }
+}
+
 export function ponerBeta(uid, valor, almacen = globalThis.localStorage) {
   if (typeof uid !== 'string' || !uid) return false;
   const o = leerBeta(almacen);

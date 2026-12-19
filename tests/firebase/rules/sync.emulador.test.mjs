@@ -9,7 +9,8 @@ import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-tes
 import * as FS from 'firebase/firestore';
 import { crearNubeFirestore } from '../../../js/unitrack/nube-firestore.js';
 import { claveConflicto } from '../../../js/unitrack/fusion.js';
-import { fijarSincronizacion } from '../../../js/unitrack/firestore-service.js';
+import { eliminarDatosDeUsuario, esperarEscriturasPendientes, fijarSincronizacion } from '../../../js/unitrack/firestore-service.js';
+import { aRegistros } from '../../../js/unitrack/modelo.js';
 import { avanzar, copia, crearDispositivo, estadoRico, proyeccion } from '../node/sync-apoyo.mjs';
 
 FS.setLogLevel('error');
@@ -192,6 +193,30 @@ test('CONEXIÓN CAÍDA (SDK real): la transacción FALLA con «unavailable» y n
     const escritura = await Promise.race([FS.updateDoc(FS.doc(db, 'users', 'ana'), { a: 1 }).then(() => 'resuelta', () => 'rechazada'), new Promise(r => setTimeout(() => r('en cola'), 2500))]);
     assert.equal(escritura, 'en cola');
   } finally { await FS.terminate(db).catch(() => {}); await deleteApp(app).catch(() => {}); }
+});
+
+test('ELIMINAR CUENTA con una escritura en cola (SDK real): sin red NO se puede confirmar (falla, no se borra nada); con red se confirma y, tras borrar, no reaparece nada', async () => {
+  await sembrarPerfil('ana');
+  const fb = conCorreo('ana');
+  const nube = crearNubeFirestore({ fb, uid: 'ana' });
+  const [ruta, datosReg] = [...aRegistros(estadoRico()).registros.entries()][0];
+  const docsDeAna = async () => { let n = 0; await env.withSecurityRulesDisabled(async c => { n = (await FS.getDocs(FS.collection(c.firestore(), 'users', 'ana', ruta.split('/')[0]))).size; }); return n; };
+  await FS.disableNetwork(fb.db);                                      // red cortada: el SDK acepta la escritura pero el servidor no la recibe
+  const escritura = nube.escribir(ruta, datosReg, 0, { dispositivo: 'x' }).then(() => 'resuelta', e => 'rechazada:' + e.code);
+  await new Promise(r => setTimeout(r, 300));
+  const sinRed = await esperarEscriturasPendientes(fb, 400).then(() => null, e => e);
+  assert.equal(sinRed && sinRed.code, 'unavailable', 'sin red la escritura en cola NO se da por confirmada: la eliminación se abortaría sin borrar nada');
+  assert.equal(await docsDeAna(), 0, 'el servidor todavía no recibió nada');
+  nube.cerrar();                                                       // la cuenta se está eliminando: quien esperaba esa escritura deja de esperarla…
+  assert.equal(await escritura, 'rechazada:cuenta-cerrada');
+  await FS.enableNetwork(fb.db);                                       // …pero el SDK sigue teniéndola en cola y la enviará al volver la red
+  assert.deepEqual(await esperarEscriturasPendientes(fb, 8000), { verificado: true }, 'con red, el servidor la confirma ANTES de borrar');
+  assert.equal(await docsDeAna(), 1, 'la escritura en cola sí llegó (por eso hay que esperarla antes de borrar)');
+  const r = await eliminarDatosDeUsuario(fb, 'ana');
+  assert.ok(r.documentos >= 2);
+  await new Promise(res => setTimeout(res, 600));
+  assert.equal(await docsDeAna(), 0, 'después de borrar no reapareció nada');
+  assert.equal(await leerPerfilEmu('ana'), undefined, 'ni el perfil');
 });
 
 test('la transacción real aplica una sola vez y conserva lo ya guardado aunque el perfil de la sesión esté desactualizado', async () => {

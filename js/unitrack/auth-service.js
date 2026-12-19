@@ -123,9 +123,12 @@ export async function cambiarClave(fb, datos) {
 }
 
 /* Elimina la cuenta de acceso (Firebase Authentication). Quien llama debe haber borrado antes los datos de la nube y reautenticado. */
-export async function eliminarUsuario(fb) {
+export async function eliminarUsuario(fb, uid) {
   try {
-    await fb.mods.auth.deleteUser(usuarioDeLaSesion(fb));
+    const u = usuarioDeLaSesion(fb);
+    // nunca se elimina una cuenta distinta de la que se estaba eliminando (p. ej. si la sesión cambió a mitad del proceso)
+    if (uid && u.uid !== uid) throw new CloudError('sesion-cambiada', 'La sesión cambió mientras se eliminaba la cuenta: no se eliminó ninguna otra cuenta.');
+    await fb.mods.auth.deleteUser(u);
   } catch (e) {
     throw aCloudError(e);
   }

@@ -895,7 +895,7 @@ class AppCuenta(unittest.TestCase):
         self.assertEqual(denegado, ['permission-denied'] * 3)
         propias = p.evaluate('() => window.__FAKE_FB__.log.map(x => [x.uid, x.ruta])')
         for uid, ruta in propias[:inicio]:
-            self.assertTrue(ruta == 'users/' + uid or ruta.startswith('users/' + uid + '/'), (uid, ruta))
+            self.assertTrue(ruta == 'users/' + uid or ruta.startswith('users/' + uid + '/') or ruta == 'accountState/' + uid, (uid, ruta))   # accountState/<uid>: el estado de la PROPIA cuenta (bloqueo de eliminación)
         rutas = p.evaluate('() => Object.keys(JSON.parse(localStorage.getItem("fake:fs") || "{}"))')
         self.assertTrue(any(r.startswith('users/%s/subjects/' % uid_a) for r in rutas))
         self.assertTrue(all(r.split('/')[1] in (uid_a, uid_b) for r in rutas))

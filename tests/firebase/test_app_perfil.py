@@ -310,7 +310,7 @@ class PerfilNube(PerfilBase):
         for ruta in ('#inicio', '#cuenta', '#materias', '#cuenta', '#configuracion', '#cuenta'):
             p.evaluate('(h) => { location.hash = h; }', ruta)
             p.wait_for_timeout(120)
-        self.assertEqual(p.evaluate('() => window.__FAKE_FB__.escuchasAbiertasAhora()'), 1)
+        self.assertEqual(p.evaluate('() => window.__FAKE_FB__.escuchasAbiertasAhora()'), 2, 'una escucha del perfil y una del estado de la cuenta (bloqueo de eliminación), sin duplicarse al navegar')
 
     def test_la_interfaz_de_la_foto_es_accesible_y_cabe_en_movil(self):
         p = self.abrir(SEED, viewport={'width': 375, 'height': 800})

@@ -519,3 +519,80 @@ El riesgo: una escritura normal del perfil (`updateDoc`) hecha sin conexión **q
 Dos comprobaciones de `reconciliar` **no** tienen prueba y se dejan a propósito: «no volver a arrancar si ya se está sincronizando esa cuenta» (`uid !== u`) y «la sesión actual sigue siendo esa cuenta» (`s.usuario.uid === u`). Son defensas redundantes: por los caminos públicos no se puede llegar a esos casos (el intento se olvida en cuanto la sesión cambia o un reintento se confirma), así que quitarlas no cambia ningún resultado observable y no se afirma que estén cubiertas.
 
 Reproducir las mutaciones: se edita el archivo de `js/unitrack/` quitando solo esa condición y se ejecuta `node --test` sobre `test_fase1_protecciones_interruptor.mjs`, `test_fase1_escrituras_tardias.mjs` y `test_fase1_interruptor.mjs`; hay que restaurar el archivo después.
+
+### 17.8 Eliminar la cuenta mientras se sincroniza
+
+**El riesgo (real, comprobado con una prueba que lo reproduce).** «Eliminar cuenta» (`session.eliminarCuenta`) borraba la nube y luego la cuenta de acceso sin avisar al sincronizador. Si había una pasada en curso, una escritura en la cola del SDK (red lenta o cortada) o un cambio del interruptor con respuesta tardía, esa operación podía llegar **después** del borrado y volver a crear registros (o, con el aviso de sesión de Firebase, el perfil mediante `asegurarPerfil`), dejando datos de una cuenta que la persona creía eliminada.
+
+**Cómo se coordina ahora** (`session.js` ↔ `sincronizador.js` ↔ `nube-firestore.js` ↔ `firestore-service.js`):
+1. Tras la reautenticación (una clave incorrecta no pausa nada) la sesión marca `eliminando = uid`: desde ese momento no se puede cambiar el interruptor (`guardarSincronizacion`), ni iniciar una segunda eliminación, ni se vuelve a «asegurar» el perfil de esa cuenta si Firebase avisa de la sesión.
+2. Llama a sus **guardias** (`sesion.antesDeEliminar`; el sincronizador se registra solo): `pausarParaEliminar(uid)` **bloquea** esa cuenta (no arranca ni se programa ninguna pasada, ni activar/apagar), **cierra la nube de Firestore de esa cuenta** (`nube.cerrar()`: lo que una pasada en vuelo intente después ya no sale hacia el SDK y lo que esperaba se suelta), detiene escucha y temporizadores, y **espera** a la pasada en curso, al arranque en curso y al `activar`/`desactivar` que esperaba respuesta (máximo 20 s).
+3. `firestore-service.esperarEscriturasPendientes` (`waitForPendingWrites`, máximo 15 s): el servidor debe **confirmar** lo que quedó en cola **antes** de borrar.
+4. Si 2 o 3 no se logran: **no se borra nada**, la cuenta no se elimina (`sincronizacion-ocupada`, mensaje en español), el bloqueo se levanta y la sincronización vuelve a estar como antes. Solo si todo está detenido y confirmado se borra (como antes: borrar, verificar, eliminar el acceso).
+5. Al terminar (bien o mal) se levanta el bloqueo. Si la nube **ya se borró** pero la cuenta de acceso no pudo eliminarse, la sincronización **no se reanuda sola** (reescribiría lo borrado y un aviso atrasado del perfil la reiniciaría): el interruptor local queda **apagado**, con aviso; los datos de este dispositivo no se tocan y se puede volver a activar.
+6. El bloqueo es solo de **esa** cuenta: otra cuenta del mismo dispositivo no se toca y, al entrar con ella, sincroniza con normalidad.
+
+**Pruebas** (todo con el Firebase **simulado** salvo la del emulador; **nada contra Firebase real**): `tests/firebase/node/test_fase1_eliminacion_con_sincronizacion.mjs` (11: escritura en cola, no confirmada a tiempo, nada arranca durante la eliminación, activar con respuesta tardía, borrado parcial, otra cuenta, perfil no recreado, nube cerrada, `esperarEscriturasPendientes`, clave incorrecta, sincronizador que no se detiene) y, con el **SDK real** en el emulador oficial, `sync.emulador.test.mjs` «ELIMINAR CUENTA con una escritura en cola»: sin red `waitForPendingWrites` no se da por confirmado, con red sí y, tras borrar, no reaparece nada. El Firebase falso ganó `waitForPendingWrites` y la compuerta `retenerEscritura` (escritura aceptada por el SDK pero aún no recibida por el servidor).
+
+**Mutaciones** (se quitó cada protección y se anotó qué prueba falla): no llamar a las guardias → C, D, E, K · no esperar escrituras pendientes → A · segunda eliminación / interruptor durante la eliminación → C · no volver a asegurar el perfil → G · no marcar «nube borrada» / reanudar tras borrado parcial → E · no levantar el bloqueo → B, E, K (y al fallar el sincronizador → K) · no cerrar la nube (`cerrar()`, cada operación `vivo()`, soltar lo que esperaba) → C, H · no esperar el cambio del interruptor en curso → D, K · `activar` bloqueado antes de la copia previa → C · el tiempo límite de `esperarEscriturasPendientes` → I y emulador. **Capas redundantes** (cada una sola no cambia el resultado porque otra la respalda; quitadas **todas juntas** sí falla D): no arrancar (`arrancar`, 2 comprobaciones), `sincronizarAhora`/temporizador con bloqueo, `activar` devuelve `sinIniciar`, y la espera explícita de la pasada y del arranque (la cubren `cerrar()` + `waitForPendingWrites`). `desactivar` bloqueado en el sincronizador lo respalda la sesión (`guardarSincronizacion`). No se afirma que esas capas estén cubiertas una a una.
+
+**Límites:** una operación que el SDK ya tiene en cola **no se puede cancelar** desde la aplicación: por eso se **espera su confirmación** en vez de cancelarla (sin red la eliminación se rechaza y se puede reintentar). Dos dispositivos de la **misma** cuenta: este dispositivo no puede detener al otro; si el otro escribe entre el borrado y la eliminación del acceso, podría recrear registros (las reglas de entonces no lo impedían: la cuenta aún existe). **Cerrado en §17.9** con un bloqueo en el servidor. Si se cierra la pestaña a mitad de la eliminación, no se pausa nada ni queda estado a medias distinto del de antes (borrar, verificar y eliminar el acceso ya eran pasos separados).
+
+
+### 17.9 Auditoría de cuentas y bloqueo global de la eliminación (`accountState/{uid}`)
+
+**Alcance.** Auditoría de autenticación, sincronización, persistencia, aislamiento entre cuentas y eliminación, con las correcciones aplicadas en la misma intervención. Todo vive en la rama `feature/firebase-unitrack`, **sin commit, sin publicar reglas, sin Storage/Functions/Blaze** y sin tocar datos reales. **Nada se probó contra Firebase real**: solo el Firebase simulado y el emulador oficial.
+
+#### Hallazgos y estado
+
+| # | Gravedad | Hallazgo | Estado |
+|---|---|---|---|
+| 1 | **Crítica** | Eliminar la cuenta solo se coordinaba en este dispositivo: otro dispositivo de la misma cuenta (o un token vigente, hasta ~1 h) podía escribir registros o **recrear el perfil** durante y después del borrado | **Corregido**: bloqueo global en el servidor |
+| 2 | Alta | Tras eliminar el acceso (Auth) un token viejo podía recrear `users/{uid}` | **Corregido**: lápida permanente (`status: 'deleted'`) que las reglas respetan |
+| 3 | Alta | Otros dispositivos no se enteraban de que la cuenta se eliminaba | **Corregido**: escucha en vivo, lectura al iniciar sesión y comprobación tras un `permission-denied` |
+| 4 | Alta | Los datos locales son del **dispositivo**: tras sincronizar con la cuenta A, activar la sincronización con la cuenta B en el mismo aparato subía los datos de A a B | **Corregido**: el dispositivo recuerda con qué cuenta se vincularon sus datos (`…:sync-origen-v1`, se marca al vincular y se borra si esa cuenta se elimina) y, si otra cuenta quiere activar la sincronización **o su interruptor ya estaba encendido y vuelve a entrar**, no arranca sola: se ofrece y se pide confirmación explícita (no aplica a un dispositivo vacío). Las pruebas de carrera del interruptor fijan el origen de la cuenta que simulan |
+| 5 | Media | Cerrar sesión, entrar o registrarse durante la eliminación la dejaba a medias o apuntaba a otra cuenta | **Corregido**: se rechazan (`operacion-en-curso`); `eliminarUsuario` exige que la sesión sea la misma cuenta (`sesion-cambiada`) |
+| 6 | Media | `nube-firestore` solo comprobaba la sesión al crearse | **Corregido**: se comprueba en **cada** operación |
+| 7 | Media | Mensaje de `permission-denied` engañoso (decía solo «reglas sin publicar») | **Corregido**: menciona también sesión caducada o cuenta eliminándose |
+| 8 | Media | Una lectura de verificación podía salir de la caché | **Corregido**: la eliminación lee y verifica **del servidor**, con tiempo límite de 30 s por paso |
+| 9 | Media | `rev` es **opcional** en las reglas (un cliente que lo omite se salta «comparar y cambiar») | **No corregido**: lo exige el escritor manual de la Fase 0 (`escribirRegistros`). Hacerlo obligatorio cuando se retire (comentario `LÍMITE CONOCIDO` en `firestore.rules`) |
+| 10 | Info | Verificado sin cambios: ausencia ≠ borrado (solo una lápida borra), sombra de IndexedDB por uid, memoria como caché de Firestore (la cola no sobrevive a recargar), reglas con UID, `list` de `users` denegado, institucional solo lectura, denegar por defecto | OK |
+
+#### Cómo funciona el bloqueo global
+
+Documento `accountState/{uid}` (`schemaVersion 1`, `status` `deleting|deleted`, `startedAt` y `updatedAt` con hora del servidor, `device`). Las reglas añaden `accountOpen(uid) = !exists(accountState/{uid})` a **crear y actualizar** `users/{uid}` y todos los registros (borrar y leer siguen permitidos: hace falta para limpiar y para saber). Con el bloqueo, **Firestore rechaza** cualquier escritura de cualquier dispositivo, haya o no otro abierto, esté en línea o con una escritura encolada de antes. No depende de variables locales ni de oyentes.
+
+Orden de `session.eliminarCuenta`: reautenticar → pausar la sincronización local y esperar lo pendiente (`waitForPendingWrites`) → **`marcarEliminacion`** (transacción; sin red **falla sin encolar nada** y no se borra nada) → `eliminarDatosDeUsuario` (lee del servidor, borra, **verifica**) → **`completarEliminacion`** (lápida `deleted`) → eliminar el acceso (Auth). Cada paso tiene su error en español:
+- Falla antes del bloqueo: no se borró nada, todo sigue como estaba.
+- Falla la **lectura** previa (nada se borró): el bloqueo se **quita solo**.
+- Falla a mitad del borrado: queda `deleting`; la persona puede **continuar** («Completar la eliminación…») o **cancelar** desde cualquier dispositivo (el aviso de «Mi cuenta» ofrece ambas).
+- Datos borrados pero no se pudo eliminar el acceso: queda la lápida (la cuenta no admite cambios); reintentar solo completa el acceso. **No se puede cancelar** (`eliminacion-irreversible`).
+- Dos dispositivos eliminando a la vez: las transacciones son idempotentes (uno la crea, el otro se suma; borrar lo ya borrado no falla); `startedAt` nunca cambia. Una carrera entre ambos devuelve `permission-denied` en la transacción de uno de los dos (las reglas se evalúan antes que la contención): se **reintenta** hasta 3 veces releyendo el estado.
+- Otro dispositivo ve el estado **en vivo** (`observarEstadoCuenta`), al iniciar sesión (`leerEstadoCuenta`, antes de `asegurarPerfil`: no recrea el perfil) y tras un `permission-denied` del sincronizador (`verificarEstadoCuenta`). Bloqueada: no se sincroniza, no se guarda perfil/foto/preferencias (`cuenta-en-eliminacion`), no se puede activar; `deleted` de otro dispositivo: se olvida la sincronización local (los datos locales **no se tocan**) con un aviso.
+- Cancelar (`deleting` → sin documento) devuelve la cuenta a todos; se reanuda sola.
+
+Reglas del documento: solo su dueño; `list` denegado; `create` solo como `deleting` con `startedAt == request.time`; `update` solo desde `deleting` (a `deleting`/`deleted`, `startedAt` intacto); `delete` solo mientras sea `deleting`; la lápida **no se puede modificar ni borrar** desde ningún cliente.
+
+#### Pruebas (qué se probó y con qué)
+
+| Nivel | Archivo | Qué cubre |
+|---|---|---|
+| **Emulador + SDK real 13.5.1 + reglas reales**, dos «dispositivos» del mismo uid | `tests/firebase/rules/eliminacion.emulador.test.mjs` (6) | otro dispositivo rechazado durante/después y no recrea el perfil; **escritura encolada sin red antes del bloqueo rechazada al volver la red**; eliminación simultánea con transacciones reales; recuperación de una eliminación interrumpida (cancelar sí, lápida no); `onSnapshot` real; cuenta sin estado sigue igual y otra cuenta no se afecta |
+| Emulador | `casos.mjs` (vía `firestore.rules.test.mjs`) | tabla de reglas: estado (crear/leer/actualizar/borrar), perfil y las 8 colecciones con bloqueo `deleting`/`deleted` y sin bloqueo |
+| **Simulado** (sesión y sincronizador reales sobre Firebase falso que ejecuta las reglas reales) | `test_fase1_bloqueo_global_eliminacion.mjs` (13, A–M) | orden de la eliminación, bloqueo no confirmado, fallos y recuperación, lápida + fallo de Auth, inicio de sesión en cuenta bloqueada, bloqueo en vivo, `deleted` ajeno, `permission-denied` → estado, sin salir/entrar durante la eliminación, sesión por operación, idempotencia, **datos locales de otra cuenta (L: al activar; M: al volver a entrar)** |
+| Simulado | `test_reglas_ejecutadas.mjs` | +13 mutaciones de las reglas (quitar `accountOpen` por ruta, lápida borrable/modificable, `startedAt` mutable, etc.) |
+| **Firebase real** | — | **No se probó** |
+
+El Firebase falso ganó: `exists()` en el intérprete de reglas, transacciones optimistas con reintento y `tx.delete`, compuerta `retenerEstado` y `simularRemotoBorrar`. Aun así, lo que depende del comportamiento del SDK/servidor real con varios dispositivos se verificó **en el emulador**, no con el simulado.
+
+**Mutaciones** (cada protección quitada por separado → falla alguna prueba): sin bloqueo en el servidor → A, B, C, D, I…; sin lápida → A, C, D; sin auto-cancelar → C; salir/entrar permitidos → I; sin leer el estado al iniciar → E; sin escucha del estado → C, F, G; cancelar ajeno sin reanudar → F; escritor sin comprobar eliminación → C, D; `verificarEstadoCuenta` sin aplicar → H; sincronizador ignora la eliminación → C, E, F, G, H; sin preguntar tras `permission-denied` → H; `deleted` ajeno sin apagar → G; reanudar con cuenta bloqueada → C; sesión por operación → J; Auth con cualquier uid → I; lápida cancelable / reabrible → D, K; «borrada» sin confirmar → C; escucha del perfil sin cerrar al bloquear → F; guarda de otra cuenta al activar → L; al volver a entrar con el interruptor encendido → M; sin marcar el origen → L, M; sin limpiarlo al borrar la nube → F de la eliminación con sincronización.
+
+#### Límites y lo que se necesitaría
+
+- **Ventana inevitable sin Cloud Functions**: un dispositivo de la misma cuenta con token vigente puede escribir **antes** de que exista el bloqueo (el servidor no sabe aún que se eliminará). Se mitiga esperando lo pendiente, verificando **desde el servidor** al final y con el bloqueo desde el primer paso del borrado; no se puede eliminar del todo sin una función con Admin SDK que borre y revoque tokens (requiere **Blaze/Functions**: no activado).
+- **La lápida es permanente** (uid opaco + hora). Solo se podría quitar con la consola/Admin SDK. Un correo eliminado vuelve a registrarse con un uid **nuevo**.
+- Si la eliminación del acceso (Auth) falla tras la lápida, el usuario de Auth queda huérfano hasta que la persona reintente («Completar la eliminación»); sin Functions no hay limpieza automática.
+- Cancelar desde el dispositivo B mientras A **sigue borrando** puede dejar un perfil recreado o datos parciales: se reparan con «reparar/volver a subir».
+- Cada escritura cuesta **+1 lectura de reglas** (`exists`).
+- Los datos locales de un dispositivo compartido siguen siendo del dispositivo: lo cubre el aviso de «otra cuenta» (hallazgo 4), no aislamiento por cuenta.
+- Las reglas **siguen sin publicarse**: hasta que se publiquen (por ti, en Firebase Console) nada de esto protege en producción.

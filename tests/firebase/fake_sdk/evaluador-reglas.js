@@ -46,7 +46,7 @@ function tokenizar(src) {
     }
     const dos = src.slice(i, i + 2);
     if (['==', '!=', '<=', '>=', '&&', '||'].includes(dos)) { t.push({ k: 'op', v: dos }); i += 2; continue; }
-    if ('()[]{},.:;?!<>+-*/%='.includes(c)) { t.push({ k: 'op', v: c }); i++; continue; }
+    if ('()[]{},.:;?!<>+-*/%=$'.includes(c)) { t.push({ k: 'op', v: c }); i++; continue; }
     fallo('carácter no reconocido: ' + c);
   }
   return t;
@@ -174,6 +174,15 @@ class Parser {
       if (x.v === 'null') return { t: 'lit', v: null };
       return { t: 'id', n: x.v };
     }
+    if (x.v === '/') { // ruta literal: /databases/$(database)/documents/accountState/$(uid)  (solo se usa como argumento de exists())
+      const segs = [];
+      for (;;) {
+        if (this.es('$')) { this.sig(); this.esperar('('); segs.push({ e: this.parseExpr() }); this.esperar(')'); }
+        else segs.push({ lit: this.ident() });
+        if (this.es('/')) this.sig(); else break;
+      }
+      return { t: 'path', segs };
+    }
     if (x.v === '(') { const e = this.parseExpr(); this.esperar(')'); return e; }
     if (x.v === '[') {
       const el = [];
@@ -261,6 +270,12 @@ function ev(n, ctx) {
     case 'call': {
       if (n.f.t === 'mem') return metodo(ev(n.f.e, ctx), n.f.n, n.args.map(a => ev(a, ctx)));
       if (n.f.t === 'id') {
+        if (n.f.n === 'exists' && !ctx.fns.exists) { // exists(ruta): ¿hay un documento ahí? (lo lee el ejecutor con ctx.leer; cuenta como una lectura)
+          if (n.args.length !== 1 || typeof ctx.leer !== 'function') fallo('exists() no disponible');
+          const p = ev(n.args[0], ctx), m = /^\/databases\/[^/]+\/documents\/(.+)$/.exec(String(p));
+          if (!m) fallo('ruta de exists() inválida');
+          return ctx.leer(m[1]) !== undefined && ctx.leer(m[1]) !== null;
+        }
         const fn = ctx.fns[n.f.n];
         if (!fn) return fallo('función no soportada o no definida: ' + n.f.n);
         if (fn.params.length !== n.args.length) fallo('número de argumentos incorrecto en ' + fn.nombre);
@@ -269,11 +284,12 @@ function ev(n, ctx) {
         for (const g of ['request', 'resource', 'database']) if (g in ctx.vars) vars[g] = ctx.vars[g];
         for (const v of fn.visibles) if (v in ctx.vars) vars[v] = ctx.vars[v]; // alcance léxico: solo los comodines del match donde se definió
         fn.params.forEach((p, i) => { vars[p] = ev(n.args[i], ctx); });
-        return ev(fn.cuerpo, { vars, fns: ctx.fns, prof: ctx.prof + 1 });
+        return ev(fn.cuerpo, { vars, fns: ctx.fns, prof: ctx.prof + 1, leer: ctx.leer });
       }
       return fallo('llamada no soportada');
     }
     case 'bin': return binario(n, ctx);
+    case 'path': return '/' + n.segs.map(s => (s.lit !== undefined ? s.lit : String(ev(s.e, ctx)))).join('/');
     default: return fallo('nodo desconocido');
   }
 }
@@ -334,7 +350,7 @@ export function crearEvaluador(texto) {
   const arbol = analizarReglas(texto);
   return {
     arbol,
-    evaluar({ op, ruta, auth = null, existente = null, nuevo, ahora = 0 }) {
+    evaluar({ op, ruta, auth = null, existente = null, nuevo, ahora = 0, leer }) {
       const doc = op === 'list' ? [...ruta, COMODIN_DOC] : ruta;
       const completa = ['databases', '(default)', 'documents', ...doc];
       const request = { auth, time: new Ts(ahora), method: op, path: '/' + completa.join('/') };
@@ -355,7 +371,7 @@ export function crearEvaluador(texto) {
               if (!a.metodos.some(x => METODOS[x].includes(op))) continue;
               const vars = { ...b, request, resource, database: b.database };
               let r;
-              try { r = bool(ev(a.cond, { vars, fns, prof: 0 })); } catch (e) { if (!(e instanceof ReglaError)) throw e; r = false; detalle.push('error: ' + e.message); continue; }
+              try { r = bool(ev(a.cond, { vars, fns, prof: 0, leer })); } catch (e) { if (!(e instanceof ReglaError)) throw e; r = false; detalle.push('error: ' + e.message); continue; }
               detalle.push((r ? 'permite' : 'no permite') + ' [' + a.metodos.join(',') + '] en /' + patron.map(s => s.lit || '{' + (s.var || s.rest) + '}').join('/'));
               if (r) permitido = true;
             }

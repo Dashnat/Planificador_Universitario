@@ -20,7 +20,7 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
   let mensajeFinal = null; // {texto, tipo}: «cuenta eliminada»; se conserva hasta que se muestra en el bloque sin sesión (aunque haya repintados antes)
   let mensajeClave = null; // {texto, tipo}: «contraseña actualizada»; se muestra una sola vez en «Seguridad»
 
-  const firmaDe = s => [s.estado, s.usuario && s.usuario.uid, s.usuario && s.usuario.displayName, s.perfilPendiente, s.servicioListo].join('|');
+  const firmaDe = s => [s.estado, s.usuario && s.usuario.uid, s.usuario && s.usuario.displayName, s.perfilPendiente, s.servicioListo, s.eliminacion ? s.eliminacion.status + (s.eliminacion.propia ? '*' : '') : ''].join('|');
 
   async function conCarga(boton, textoCargando, aviso, accion) {
     if (ocupado) return;
@@ -161,7 +161,18 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
           if (est.estado === 'error') ponerAviso(aviso, est.detalle, 'err');
           else puente.toast(est.estado === 'decision' ? 'Sincronización activada. Hay cambios que necesitan tu decisión.' : 'Sincronización activada.');
         } else { await sync.desactivar(uid); ponerAviso(aviso, '', 'ok'); puente.toast('Sincronización apagada. Tus datos siguen en este dispositivo y en tu cuenta.'); }
-      } catch (err) { casilla.checked = !casilla.checked; ponerAviso(aviso, (err && err.message) || 'No se pudo cambiar la sincronización.', 'err'); }
+      } catch (err) {
+        casilla.checked = !casilla.checked;
+        if (err && err.codigo === 'datos-de-otra-cuenta') {
+          // los datos de este dispositivo ya se sincronizaron con OTRA cuenta: solo se suben a esta si la persona lo confirma
+          puente.dialogo('¿Subir los datos de este dispositivo a esta cuenta?', err.message, [{ t: 'Cancelar' }, { t: 'Subir a esta cuenta', pri: true, fn: async () => {
+            casilla.disabled = true; casilla.checked = true; ponerAviso(aviso, 'Haciendo una copia de seguridad y sincronizando…', 'ok');
+            try { await sync.activar(uid, { confirmarOtraCuenta: true }); ponerAviso(aviso, '', 'ok'); puente.toast('Sincronización activada.'); }
+            catch (e2) { casilla.checked = false; ponerAviso(aviso, (e2 && e2.message) || 'No se pudo activar la sincronización.', 'err'); }
+            finally { casilla.disabled = false; pintarEstadoSync(); }
+          } }]);
+        } else ponerAviso(aviso, (err && err.message) || 'No se pudo cambiar la sincronización.', 'err');
+      }
       finally { casilla.disabled = false; pintarEstadoSync(); }
     });
     return h('section', { class: 'card cu-pg', id: 'sy-seccion', 'aria-labelledby': 'cu-h-sync' },
@@ -176,6 +187,22 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
         h('div', { class: 'bar', style: 'margin:8px 0 0' },
           h('button', { type: 'button', class: 'btn', id: 'sy-ahora', text: 'Sincronizar ahora', onclick: () => { sync.sincronizarAhora(); } }),
           h('button', { type: 'button', class: 'btn pri', id: 'sy-revisar', text: 'Revisar y decidir', hidden: !e.decisiones, onclick: () => { if (decisiones) decisiones.abrir(); } }))));
+  }
+  /* ---------- eliminación de la cuenta en curso (aquí, en otro dispositivo o interrumpida): el servidor ya no admite cambios en esta cuenta ---------- */
+  function bloqueEliminacion(s) {
+    const e = s.eliminacion;
+    const aviso = h('p', { class: 'cu-aviso err', role: 'alert', hidden: true });
+    const terminada = e.status === 'deleted';
+    const cancelar = boton('Cancelar la eliminación', '', () => puente.dialogo('¿Cancelar la eliminación de tu cuenta?',
+      'Tu cuenta vuelve a funcionar con normalidad en todos tus dispositivos. Si ya se alcanzó a borrar algo de tu información en la nube, se vuelve a crear desde los datos de este dispositivo cuando actives la sincronización.',
+      [{ t: 'Volver' }, { t: 'Cancelar la eliminación', pri: true, fn: () => conCarga(cancelar, 'Cancelando…', aviso, async () => { await sesion.cancelarEliminacion(); puente.toast('Eliminación cancelada: tu cuenta volvió a la normalidad.'); pintarAhora(); }) }]), { id: 'ce-cancelar-eliminacion' });
+    return h('section', { class: 'card cu-pg cu-zona-peligro', id: 'ce-estado', 'aria-labelledby': 'cu-h-elim' },
+      h('h2', { id: 'cu-h-elim', text: terminada ? 'Falta eliminar el acceso de tu cuenta' : 'Tu cuenta se está eliminando' }),
+      h('p', { class: 'cu-aviso err', role: 'status', text: s.aviso }),
+      h('div', { class: 'cu-acciones' },
+        boton(terminada ? 'Completar la eliminación…' : 'Continuar la eliminación…', 'danger', () => { panel = 'eliminar'; mensajeFinal = null; pintarAhora(); }, { id: 'ce-continuar' }),
+        terminada ? null : cancelar),
+      aviso);
   }
   /* ---------- administrar la cuenta ---------- */
   function formEliminar(s) {
@@ -209,7 +236,7 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
       h('p', { text: 'Se eliminará de forma permanente:' }),
       h('ul', { class: 'cu-lista' }, h('li', { text: 'tu cuenta de acceso (' + s.usuario.email + '): ya no podrás iniciar sesión con ella;' }), h('li', { text: 'tu perfil y cualquier información tuya guardada en la nube.' })),
       h('p', { text: 'NO se elimina lo que tienes en este dispositivo (materias, notas, horario, tareas, pensum, respaldos): seguirá aquí y podrás usarlo sin cuenta. Si quieres borrarlo, usa «Borrar todos los datos» en Configuración.' }),
-      h('p', { class: 'hint', text: 'Si no se puede borrar toda tu información de la nube, la cuenta NO se elimina y te lo diremos; nunca se deja a medias sin avisar.' }),
+      h('p', { class: 'hint', text: 'Mientras se elimina, tu cuenta queda bloqueada en todos tus dispositivos (no se guardan cambios en la nube). Si no se puede borrar toda tu información, la cuenta NO se elimina y te lo diremos: podrás continuar o cancelar la eliminación desde Mi cuenta; nunca se deja a medias sin avisar.' }),
       clave.fila,
       h('div', { class: 'cu-campo' }, h('label', { class: 'chk', for: 'ce-confirma' }, confirma, h('span', { text: 'Entiendo que se eliminará mi cuenta de UniTrack y que no se puede deshacer.' })), errConfirma),
       aviso,
@@ -243,7 +270,7 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
   /* ---------- pintado ---------- */
   function contenido(s) {
     // «cuenta eliminada» solo se muestra al quedar sin sesión; durante el instante en que la sesión aún no se ha cerrado se conserva
-    if (s.usuario && (s.estado === ESTADOS.LISTO || s.estado === ESTADOS.CARGANDO)) return [...(sync && s.estado === ESTADOS.LISTO ? [bloqueSincronizacion(s)] : []), bloqueSeguridad(s), bloqueAdministrar(s)]; // «Información académica» (index.html) → Sincronización (beta) → Seguridad → Administrar
+    if (s.usuario && (s.estado === ESTADOS.LISTO || s.estado === ESTADOS.CARGANDO)) return [...(s.eliminacion ? [bloqueEliminacion(s)] : sync && s.estado === ESTADOS.LISTO ? [bloqueSincronizacion(s)] : []), bloqueSeguridad(s), bloqueAdministrar(s)]; // «Información académica» (index.html) → Sincronización (beta) → Seguridad → Administrar
     if (s.estado === ESTADOS.SIN_SERVICIO) return [bloqueSinServicio()];
     return [bloqueSinSesion()];
   }

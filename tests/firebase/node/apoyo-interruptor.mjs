@@ -21,9 +21,9 @@ export const pausa = ms => new Promise(r => setTimeout(r, ms));
 export const mensaje = async p => { try { await p; } catch (e) { return String(e && e.message); } return null; };
 
 /* Un «dispositivo» completo con una cuenta registrada. `limiteMs`: cuánto espera la sesión antes de decir «sin confirmar» (en pruebas, muy corto). */
-export async function montar({ ventanaEnLinea = true, limiteMs, ahora } = {}) {
+export async function montar({ ventanaEnLinea = true, limiteMs, ahora, esperaEscriturasMs, servicios, limiteEstadoMs, dispositivo } = {}) {
   reiniciar(); reiniciarSdkParaPruebas();
-  const sesion = crearSesion({ cargarFirebase: () => getFirebase(importador), almacen: memoria(), puente: { semillaPerfil: () => ({ career: 'Arquitectura' }) }, limiteMs });
+  const sesion = crearSesion({ cargarFirebase: () => getFirebase(importador), almacen: memoria(), puente: { semillaPerfil: () => ({ career: 'Arquitectura' }) }, limiteMs, esperaEscriturasMs, servicios, limiteEstadoMs, dispositivo: dispositivo || (() => 'd-pruebaaaaaaa') });
   await sesion.registrar(REGISTRO);
   const uid = sesion.instantanea().usuario.uid;
   await esperar(() => !!sesion.instantanea().perfil);
@@ -40,6 +40,6 @@ export async function montar({ ventanaEnLinea = true, limiteMs, ahora } = {}) {
   dev.docsDe = u => Object.keys(cargar('fs', {})).filter(k => k.startsWith('users/' + u + '/'));
   dev.docsNube = () => dev.docsDe(uid);
   dev.enLinea = v => { dev.ventana.navigator.onLine = v; if (dev.manejadores[v ? 'online' : 'offline']) dev.manejadores[v ? 'online' : 'offline'](); };
-  dev.cerrar = async () => { Object.assign(FB.opts, { retenerCommit: false, retenerRespuesta: false, retenerLectura: false, silenciarEscuchas: false, offline: false }); FB.liberar && FB.liberar(); const s = sesion.instantanea(); for (const u of new Set([uid, s && s.usuario && s.usuario.uid])) { if (u) { try { await dev.sync.olvidar(u); } catch (e) { /* nada */ } } } sesion.destruir(); };
+  dev.cerrar = async () => { Object.assign(FB.opts, { retenerCommit: false, retenerRespuesta: false, retenerLectura: false, retenerEscritura: false, retenerEstado: false, silenciarEscuchas: false, offline: false }); FB.liberar && FB.liberar(); const s = sesion.instantanea(); for (const u of new Set([uid, s && s.usuario && s.usuario.uid])) { if (u) { try { await dev.sync.olvidar(u); } catch (e) { /* nada */ } } } sesion.destruir(); };
   return dev;
 }

@@ -28,6 +28,7 @@ export const STORAGE_KEYS = Object.freeze({
   sync: 'planificador-universitario:sync-v1',
   dispositivo: 'planificador-universitario:dispositivo-v1', // identificador aleatorio de este navegador (sin datos personales)
   syncBeta: 'planificador-universitario:sync-beta-v1',      // interruptor beta por cuenta: {uid: true}; apagado por defecto
+  syncOrigen: 'planificador-universitario:sync-origen-v1',  // uid de la ÚLTIMA cuenta con la que los datos de este dispositivo se sincronizaron (para no subirlos a otra cuenta sin avisar)
 });
 
 /* Colecciones de cada usuario: users/{uid}/<colección>/{id}. */

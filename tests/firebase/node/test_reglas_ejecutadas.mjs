@@ -28,7 +28,7 @@ function ejecutar(ev, caso) {
   if (op === 'set') { op = existente ? 'update' : 'create'; nuevo = conv(caso.datos, AHORA); }
   else if (op === 'create') nuevo = conv(caso.datos, AHORA);
   else if (op === 'update') nuevo = { ...existente, ...conv(caso.cambios, AHORA) };
-  return ev.evaluar({ op, ruta: caso.ruta.split('/'), auth, existente, nuevo, ahora: AHORA });
+  return ev.evaluar({ op, ruta: caso.ruta.split('/'), auth, existente, nuevo, ahora: AHORA, leer: r => (almacen.has(r) ? almacen.get(r) : undefined) });   // leer = lo que exists() ve
 }
 
 const EV = crearEvaluador(TEXTO);
@@ -54,8 +54,8 @@ test('TODOS los casos de seguridad dan el resultado esperado con las reglas real
 /* Las pruebas deben ser sensibles: si se debilita una regla, alguna tiene que fallar. */
 const MUTACIONES = [
   ['el dueño ya no se comprueba en los registros', t => t.replace('allow get, list: if isOwner(uid) && collAllowed();', 'allow get, list: if signedIn() && collAllowed();')],
-  ['escritura de registros abierta a cualquiera con sesión', t => t.replace(/allow create: if isOwner\(uid\)\n\s+&& collAllowed\(\)/, 'allow create: if signedIn()\n          && collAllowed()')],
-  ['la actualización de registros abierta a cualquiera con sesión', t => t.replace(/allow update: if isOwner\(uid\)\n\s+&& collAllowed\(\)/, 'allow update: if signedIn()\n          && collAllowed()')],
+  ['escritura de registros abierta a cualquiera con sesión', t => t.replace(/allow create: if isOwner\(uid\)\n\s+&& accountOpen\(uid\)\n\s+&& collAllowed\(\)/, 'allow create: if signedIn()\n          && accountOpen(uid)\n          && collAllowed()')],
+  ['la actualización de registros abierta a cualquiera con sesión', t => t.replace(/allow update: if isOwner\(uid\)\n\s+&& accountOpen\(uid\)\n\s+&& collAllowed\(\)/, 'allow update: if signedIn()\n          && accountOpen(uid)\n          && collAllowed()')],
   ['«comparar y cambiar» deja de comprobarse al actualizar', t => t.replace('&& revUpdate(request.resource.data, resource.data)', '')],
   ['la revisión inicial deja de comprobarse al crear', t => t.replace('&& revCreate(request.resource.data)', '')],
   ['se acepta cualquier id', t => t.replace('&& idValid(docId)', '')],
@@ -71,7 +71,20 @@ const MUTACIONES = [
   ['los datos institucionales se leen sin sesión', t => t.replace('match /institutionalCalendar/{docId=**} {\n      allow get, list: if signedIn();', 'match /institutionalCalendar/{docId=**} {\n      allow get, list: if true;')],
   ['la regla final deja de negar', t => t.replace('allow read, write: if false;', 'allow read, write: if request.auth != null;')],
   ['isOwner siempre verdadero', t => t.replace('return signedIn() && request.auth.uid == uid;', 'return true;')],
-  ['cualquiera borra perfiles', t => t.replace('allow delete: if isOwner(uid);\n\n      // ----------', 'allow delete: if signedIn();\n\n      // ----------')],
+  // bloqueo global de la eliminación (accountState)
+  ['el perfil se puede crear aunque la cuenta esté bloqueada', t => t.replace(/allow create: if isOwner\(uid\)\n\s+&& accountOpen\(uid\)\n\s+&& profileKeysAllowed/, 'allow create: if isOwner(uid)\n        && profileKeysAllowed')],
+  ['el perfil se puede actualizar aunque la cuenta esté bloqueada', t => t.replace(/allow update: if isOwner\(uid\)\n\s+&& accountOpen\(uid\)\n\s+&& profileKeysAllowed/, 'allow update: if isOwner(uid)\n        && profileKeysAllowed')],
+  ['los registros se pueden crear aunque la cuenta esté bloqueada', t => t.replace(/allow create: if isOwner\(uid\)\n\s+&& accountOpen\(uid\)\n\s+&& collAllowed/, 'allow create: if isOwner(uid)\n          && collAllowed')],
+  ['los registros se pueden actualizar aunque la cuenta esté bloqueada', t => t.replace(/allow update: if isOwner\(uid\)\n\s+&& accountOpen\(uid\)\n\s+&& collAllowed/, 'allow update: if isOwner(uid)\n          && collAllowed')],
+  ['accountOpen siempre verdadero (el bloqueo no existe)', t => t.replace("return !exists(/databases/$(database)/documents/accountState/$(uid));", 'return true;')],
+  ['el bloqueo mira la cuenta de otra persona', t => t.replace('/documents/accountState/$(uid));', '/documents/accountState/otra);')],
+  ['la lápida (deleted) se puede borrar', t => t.replace("allow delete: if isOwner(uid) && resource.data.status == 'deleting';", 'allow delete: if isOwner(uid);')],
+  ['la lápida (deleted) se puede modificar', t => t.replace("&& resource.data.status == 'deleting'\n        && stateShapeValid", '&& stateShapeValid')],
+  ['el estado puede crearse ya en deleted', t => t.replace("        && request.resource.data.status == 'deleting'\n", '')],
+  ['startedAt del estado puede cambiar', t => t.replace('        && request.resource.data.startedAt == resource.data.startedAt;', '        && true;')],
+  ['cualquiera con sesión lee el estado de otra cuenta', t => t.replace('match /accountState/{uid} {\n      allow get: if isOwner(uid);', 'match /accountState/{uid} {\n      allow get: if signedIn();')],
+  ['cualquiera cancela la eliminación de otra cuenta', t => t.replace("allow delete: if isOwner(uid) && resource.data.status == 'deleting';", "allow delete: if signedIn() && resource.data.status == 'deleting';")],
+  ['el estado admite campos desconocidos', t => t.replace("d.keys().hasOnly(['schemaVersion', 'status', 'startedAt', 'updatedAt', 'device'])\n        && d.keys().hasAll", 'd.keys().hasAll')],  ['cualquiera borra perfiles', t => t.replace('allow delete: if isOwner(uid);\n\n      // ----------', 'allow delete: if signedIn();\n\n      // ----------')],
 ];
 
 for (const [nombre, mutar] of MUTACIONES) {

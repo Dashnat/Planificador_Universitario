@@ -25,7 +25,7 @@ async function nueva() {
   const s = crearSesion({ cargarFirebase: () => getFirebase(importador), almacen: almacenEnMemoria(), puente: { semillaPerfil: () => ({ career: 'Arquitectura' }), alPerfilNube: p => llamadas.push(p) } });
   await s.registrar(REGISTRO);
   const uid = s.instantanea().usuario.uid;
-  await esperar(() => FB.escuchasAbiertasAhora() === 1);
+  await esperar(() => FB.escuchasAbiertasAhora() === 2);   // el perfil y el estado de la cuenta (bloqueo de eliminación)
   return { s, uid, llamadas };
 }
 const perfilGuardado = uid => (cargar('fs', {})['users/' + uid]);
@@ -161,7 +161,7 @@ test('sesión: los eventos repetidos o el eco de mis propias escrituras no vuelv
   FB.reconectar(); FB.reconectar();
   await new Promise(r => setTimeout(r, 60));
   assert.equal(llamadas.length, n, 'sin cambios reales no se avisa a la app');
-  assert.equal(FB.escuchasAbiertasAhora(), 1, 'un solo oyente');
+  assert.equal(FB.escuchasAbiertasAhora(), 2, 'un solo oyente del perfil y uno del estado de la cuenta');
 });
 
 test('sesión: cerrar sesión y eliminar la cuenta detienen la escucha; eliminar borra el perfil con su foto', async () => {
@@ -172,7 +172,7 @@ test('sesión: cerrar sesión y eliminar la cuenta detienen la escucha; eliminar
   assert.equal(a.s.instantanea().usuario, null);
   // iniciar sesión de nuevo (otro dispositivo): recupera nombre y foto de la nube
   await a.s.entrar({ correo: 'ana@example.com', clave: CLAVE });
-  await esperar(() => FB.escuchasAbiertasAhora() === 1);
+  await esperar(() => FB.escuchasAbiertasAhora() === 2);
   assert.deepEqual(a.s.instantanea().perfil.photo, foto());
   assert.equal(a.s.instantanea().usuario.displayName, 'Ana Prueba');
   const r = await a.s.eliminarCuenta({ clave: CLAVE });

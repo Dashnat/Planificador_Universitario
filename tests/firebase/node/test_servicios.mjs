@@ -31,7 +31,7 @@ test('configuración: versión fija 13.5.1 y claves de localStorage nuevas (las 
   assert.equal(urlDelSdk('firebase-app'), 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js');
   assert.equal(firebaseConfig.projectId, 'unitrack-8e9ff');
   // dispositivo-v1 y sync-beta-v1 son de la Fase 0 de la sincronización: solo se crean si la persona activa la prueba beta
-  assert.deepEqual(Object.values(STORAGE_KEYS).sort(), ['planificador-universitario:cuenta-v1', 'planificador-universitario:dispositivo-v1', 'planificador-universitario:sync-beta-v1', 'planificador-universitario:sync-v1']);
+  assert.deepEqual(Object.values(STORAGE_KEYS).sort(), ['planificador-universitario:cuenta-v1', 'planificador-universitario:dispositivo-v1', 'planificador-universitario:sync-beta-v1', 'planificador-universitario:sync-origen-v1', 'planificador-universitario:sync-v1']);
   for (const k of Object.values(STORAGE_KEYS)) assert.ok(!['planificador-universitario:v2', 'planificador-universitario:respaldos', 'planificador-universitario:inst-v1', 'planificador2027:v1'].includes(k));
   assert.equal(FLAGS.sincronizacionAutomatica, false, 'la sincronización automática debe seguir desactivada');
   assert.ok(Object.isFrozen(firebaseConfig));
@@ -303,7 +303,7 @@ test('cuenta: si Firestore no permite borrar, la cuenta NO se elimina y el error
   const { s } = crearSesionDePrueba();
   await s.registrar(registroPrueba);
   FB.opts.denyFirestore = true;
-  await assert.rejects(s.eliminarCuenta({ clave: CLAVE }), e => e.code === 'cuenta-no-eliminada' || e.code === 'permission-denied' || e.code === 'eliminacion-incompleta');
+  await assert.rejects(s.eliminarCuenta({ clave: CLAVE }), e => e.code === 'bloqueo-no-confirmado' || e.code === 'cuenta-no-eliminada' || e.code === 'permission-denied' || e.code === 'eliminacion-incompleta');   // con las reglas denegando todo ya ni el bloqueo de la cuenta se confirma: no se borra nada
   assert.ok(FB.auth.currentUser, 'la cuenta de acceso sigue existiendo');
   assert.notEqual(s.estado(), ESTADOS.LOCAL);
 });

@@ -77,6 +77,17 @@ class ModulosNode(unittest.TestCase):
         # y marcas `desde`, con activar y con apagar. Quitar cualquiera de esas protecciones de js/unitrack/ rompe alguna de estas pruebas (mutaciones en docs §17.7)
         self._correr('test_fase1_protecciones_interruptor.mjs', 28)
 
+    def test_fase1_eliminar_cuenta_con_sincronizacion(self):
+        # eliminar la cuenta mientras se sincroniza: ninguna escritura pendiente o tardía puede volver a crear documentos después de empezar el borrado
+        # (cola del SDK, pasada en curso, interruptor con respuesta tardía, perfil, otra cuenta, borrado parcial). Mutaciones en docs §17.8
+        self._correr('test_fase1_eliminacion_con_sincronizacion.mjs', 11)
+
+    def test_fase1_bloqueo_global_de_eliminacion(self):
+        # bloqueo global (accountState en Firestore) visto desde la app: orden de la eliminación, recuperación, otro dispositivo detectado en vivo y al iniciar
+        # sesión, permission-denied → comprobar el estado, nada de cerrar sesión/entrar durante la eliminación, sesión comprobada en cada operación de la nube.
+        # El comportamiento con VARIOS dispositivos y el SDK real está en tests/firebase/rules/eliminacion.emulador.test.mjs. Mutaciones en docs §17.9
+        self._correr('test_fase1_bloqueo_global_eliminacion.mjs', 13)
+
     def test_contrato_cliente_reglas(self):
         # lo que UniTrack escribe de verdad (perfil, registros, borrados lógicos) es aceptado por las reglas reales
         self._correr('test_contrato.mjs', 8)

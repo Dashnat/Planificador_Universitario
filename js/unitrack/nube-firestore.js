@@ -26,9 +26,12 @@ import { partirRuta } from './data-model.js';
 export const MARGEN_MARCA_MS = 5000;   // al pedir «lo nuevo» se retrocede un poco: repetir un registro no daña (se compara por revisión)
 export const LIMITE_OPERACION_MS = 20000;
 
-const conLimite = (promesa, ms = LIMITE_OPERACION_MS) => new Promise((res, rej) => {
-  const t = setTimeout(() => rej(new CloudError('unavailable', 'La nube no respondió a tiempo. Se reintentará.')), ms);
-  Promise.resolve(promesa).then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+/* `enVuelo` guarda lo que se está esperando para poder soltarlo de golpe en cerrar() (no cancela la petición del SDK: de eso se ocupa quien la espera). */
+const conLimite = (promesa, ms = LIMITE_OPERACION_MS, enVuelo = null) => new Promise((res, rej) => {
+  const soltar = e => { clearTimeout(t); rej(e); };
+  const t = setTimeout(() => { if (enVuelo) enVuelo.delete(soltar); rej(new CloudError('unavailable', 'La nube no respondió a tiempo. Se reintentará.')); }, ms);
+  if (enVuelo) enVuelo.add(soltar);
+  Promise.resolve(promesa).then(v => { clearTimeout(t); if (enVuelo) enVuelo.delete(soltar); res(v); }, e => { clearTimeout(t); if (enVuelo) enVuelo.delete(soltar); rej(e); });
 });
 const aMillis = t => (t && typeof t.toMillis === 'function' ? t.toMillis() : typeof t === 'number' ? t : 0);
 const revDe = x => (x && Number.isInteger(x.rev) && x.rev >= 0 ? x.rev : 0);
@@ -39,7 +42,16 @@ export function crearNubeFirestore({ fb, uid, tiempoLimite = LIMITE_OPERACION_MS
   if (actual.uid !== uid) throw new CloudError('permission-denied', 'No se puede acceder a datos de otra cuenta.');
   const F = fb.mods.fs;
   const colecciones = Object.values(USER_COLLECTIONS);
-  const limite = p => conLimite(p, tiempoLimite);
+  /* Cerrar la nube de esta cuenta (se va a eliminar la cuenta o a cerrar la sesión): desde ese momento NADA nuevo sale hacia Firestore y lo que
+   * se estaba esperando se suelta. */
+  let cerrada = false; const enVuelo = new Set();
+  const vivo = () => {
+    if (cerrada) throw new CloudError('cuenta-cerrada', 'La sincronización de esta cuenta está detenida (se está eliminando la cuenta o se cerró la sesión).');
+    // en CADA operación (no solo al crear la nube): una pasada que sobrevive a un cierre de sesión o a un cambio de cuenta no toca la nube de la cuenta que ya no está activa
+    const a = fb.auth && fb.auth.currentUser;
+    if (!a || a.uid !== uid) throw new CloudError('sesion-cambiada', 'La sesión de esta cuenta ya no está activa, así que no se tocó la nube.');
+  };
+  const limite = p => conLimite(p, tiempoLimite, enVuelo);
   const refColeccion = c => F.collection(fb.db, 'users', uid, c);
   const refDe = ruta => { const { coleccion, id } = partirRuta(ruta); if (!colecciones.includes(coleccion)) throw new CloudError('invalid-argument', 'Colección desconocida.'); return F.doc(fb.db, 'users', uid, coleccion, id); };
 
@@ -50,7 +62,10 @@ export function crearNubeFirestore({ fb, uid, tiempoLimite = LIMITE_OPERACION_MS
 
   return {
     uid,
+    cerrar() { cerrada = true; const e = new CloudError('cuenta-cerrada', 'La sincronización de esta cuenta está detenida.'); for (const soltar of [...enVuelo]) soltar(e); enVuelo.clear(); },
+    estaCerrada: () => cerrada,
     async leerCambios(marca) {
+      vivo();
       const desde = +marca > 0 ? Math.max(0, +marca - MARGEN_MARCA_MS) : 0;
       let max = +marca > 0 ? +marca : 0;
       const cambios = new Map();
@@ -69,6 +84,7 @@ export function crearNubeFirestore({ fb, uid, tiempoLimite = LIMITE_OPERACION_MS
     },
 
     async leerRutas(rutas) {
+      vivo();
       const salida = new Map();
       try {
         await Promise.all([...new Set(rutas)].map(async r => {
@@ -87,6 +103,7 @@ export function crearNubeFirestore({ fb, uid, tiempoLimite = LIMITE_OPERACION_MS
         if (!v.ok) throw new CloudError('invalid-argument', 'No se puede guardar «' + ruta + '» en la nube: ' + v.motivo + '.');
       }
       const ref = refDe(ruta);
+      vivo();                                             // la escritura se decide aquí: después de cerrar() ya no sale ninguna
       const sobre = {
         id, schemaVersion: SCHEMA_VERSION, updatedAt: F.serverTimestamp(), deleted: datos === null,
         data: datos === null ? {} : limpiarParaFirestore(datos), rev: esperada + 1,
@@ -111,6 +128,7 @@ export function crearNubeFirestore({ fb, uid, tiempoLimite = LIMITE_OPERACION_MS
     /* Escucha en vivo UNA consulta por colección («lo escrito desde `marca`»): Firestore entrega solo lo que cambia, y tras una desconexión,
      * solo lo que cambió mientras tanto. Los avisos de las escrituras de este mismo dispositivo se ignoran. */
     observar(marca, dispositivo, alCambio, alError) {
+      vivo();
       const desde = +marca > 0 ? F.Timestamp.fromMillis(Math.max(0, +marca - MARGEN_MARCA_MS)) : null;
       const paradas = [];
       try {

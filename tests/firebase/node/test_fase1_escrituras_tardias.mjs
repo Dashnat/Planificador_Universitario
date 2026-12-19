@@ -5,7 +5,7 @@
 // el comportamiento del SDK real sin conexión se comprueba contra el emulador oficial en tests/firebase/rules/sync.emulador.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { betaActiva, ponerBeta } from '../../../js/unitrack/dispositivo.js';
+import { betaActiva, ponerBeta, ponerOrigen } from '../../../js/unitrack/dispositivo.js';
 import { CLAVE, FB, REGISTRO, REGISTRO_B, esperar, mensaje, montar, pausa } from './apoyo-interruptor.mjs';
 
 const toastCon = (d, re) => d.toasts.some(t => re.test(t));
@@ -179,7 +179,8 @@ test('apagar y entra otra cuenta antes de la respuesta: la primera queda apagada
     const pendiente = mensaje(d.sync.desactivar(d.uid));
     await esperar(() => d.flagNube() === false);
     const uidB = await entraOtraCuenta(d);
-    ponerBeta(uidB, true, d.almacen);                                   // la cuenta B ya tenía su sincronización activada en este dispositivo
+    ponerBeta(uidB, true, d.almacen);                                   // la cuenta B ya tenía su sincronización activada en este dispositivo…
+    ponerOrigen(uidB, d.almacen);                                       // …y los datos de este dispositivo son suyos (si fueran de otra cuenta no arrancaría sola: ver test_fase1_bloqueo_global_eliminacion L y M)
     FB.opts.retenerRespuesta = false; FB.liberar();
     assert.equal(await pendiente, null);
     assert.equal(betaActiva(d.uid, d.almacen), false, 'A quedó apagada');
