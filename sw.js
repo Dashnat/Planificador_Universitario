@@ -1,9 +1,9 @@
 /* Service worker del Planificador universitario.
    Guarda la app para que abra sin internet. Cambia VERSION al publicar una actualización. */
-const VERSION = 'plan-v61';
+const VERSION = 'plan-v62';
 // 'reload' ignora la caché HTTP del servidor: así una versión nueva nunca guarda archivos viejos.
 // Archivos sin los que la app no abre: si falta alguno, la instalación falla (y se reintenta).
-const SHELL = ['./', './index.html', './js/pensum-personal.js', './js/notificaciones.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const SHELL = ['./', './index.html', './js/pensum-personal.js', './js/notificaciones.js', './js/android.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 // Archivos que mejoran la experiencia (lector de PDF local): se guardan uno a uno y, si faltan, no impiden instalar.
 const OPCIONALES = ['./pdf.min.js', './pdf.worker.min.js',
   // Cuenta UniTrack (Firebase): módulos propios, para que la app abra igual sin internet.

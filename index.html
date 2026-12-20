@@ -772,6 +772,7 @@ select.nl{width:auto;padding:4px 6px;margin-top:4px;display:block;font-size:12px
 
 <script src="js/pensum-personal.js"></script>
 <script src="js/notificaciones.js"></script>
+<script src="js/android.js"></script>
 <script>
 {
 'use strict';
@@ -5005,11 +5006,12 @@ function makePDF(cv,title){
 }
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 let dlP=null;
-const getDl=()=>dlP||(dlP=(window.claude&&typeof claude.use==='function')?claude.use('downloads').catch(()=>null):Promise.resolve(null));
+const esAndroid=!!(window.UniTrackAndroid&&UniTrackAndroid.esNativo(window));
+const getDl=()=>dlP||(dlP=esAndroid?Promise.resolve(UniTrackAndroid.descargas(window)):(window.claude&&typeof claude.use==='function')?claude.use('downloads').catch(()=>null):Promise.resolve(null));
 async function saveFile(name,data,mime){
  const dl=await getDl();
- if(dl){try{await dl.save({filename:name,data});toast('Archivo listo: '+name);return true}catch(e){if(e&&e.code==='declined'){toast('Descarga cancelada.');return false}if(e&&e.code==='rate_limited'){toast('Espera un momento e inténtalo otra vez.');return false}}}
- if(!inFrame){const u=URL.createObjectURL(new Blob([data],{type:mime}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Archivo descargado: '+name);return true}
+ if(dl){try{await dl.save({filename:name,data});toast('Archivo listo: '+name);return true}catch(e){if(e&&e.code==='declined'){toast('Descarga cancelada.');return false}if(e&&e.code==='rate_limited'){toast('Espera un momento e inténtalo otra vez.');return false}if(esAndroid){msg('No se pudo guardar','<p style="margin:0">UniTrack no pudo preparar el archivo en este teléfono. Inténtalo de nuevo; si sigue fallando, libera espacio de almacenamiento.</p>');return false}}}
+ if(!inFrame&&!esAndroid){const u=URL.createObjectURL(new Blob([data],{type:mime}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Archivo descargado: '+name);return true}
  msg('No se pudo descargar','<p style="margin:0">Esta vista no permite guardar archivos. Abre el planificador en una pestaña del navegador (o en claude.ai) e inténtalo de nuevo.</p>');return false;
 }
 const fname=s=>s.replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim()||'Horario';
@@ -5017,6 +5019,7 @@ async function exportPNG(){const p=per(S.currentPeriodId);const cv=await drawCan
 async function exportPDF(){const p=per(S.currentPeriodId);const cv=await drawCanvas(p);saveFile(fname(`Horario ${p.name} ${todayS()}`)+'.pdf',makePDF(cv,'Horario '+p.name),'application/pdf')}
 async function printSched(){
  const p=per(S.currentPeriodId),cv=await drawCanvas(p);
+ if(esAndroid){toast('Elige «Imprimir» o guárdalo desde el menú de Android.');await saveFile(fname(`Horario ${p.name} ${todayS()} imprimir`)+'.pdf',makePDF(cv,'Horario '+p.name),'application/pdf');return}
  if(!inFrame){let img=$('printImg');if(!img){img=document.createElement('img');img.id='printImg';document.body.appendChild(img)}img.src=cv.toDataURL('image/png');await img.decode().catch(()=>{});window.print();return}
  msg('Imprimir horario','<p style="margin:0">Dentro de esta vista el navegador no permite abrir el cuadro de impresión. Descarga la versión para imprimir (PDF tamaño carta, horizontal, ajustado a una página) y ábrela para imprimir.</p>',[{t:'Cancelar'},{t:'Descargar PDF para imprimir',pri:true,fn:()=>saveFile(fname(`Horario ${p.name} ${todayS()} imprimir`)+'.pdf',makePDF(cv,'Horario '+p.name),'application/pdf')}]);
 }
@@ -5184,7 +5187,8 @@ const ntPrefs=()=>NT.normalizarPrefs(S.settings.notif);
 const ntOn=()=>{try{return !!(NT&&ntPrefs().on)}catch(e){return false}};
 const ntPlat=NT?NT.detectarPlataforma(window):null;
 let ntPermiso='pendiente',ntSeg='',ntFirma='',ntFiltro='todas',ntCatF='';
-function ntLeerPermiso(){return ntPlat?ntPlat.permiso().then(p=>{ntPermiso=p;return p}).catch(()=>{ntPermiso='no-soportado';return ntPermiso}):Promise.resolve('no-soportado')}
+let ntExacto='';
+function ntLeerPermiso(){return ntPlat?ntPlat.permiso().then(async p=>{ntPermiso=p;if(ntPlat.exactas){try{ntExacto=await ntPlat.exactas()}catch(e){ntExacto='no-soportado'}}return p}).catch(()=>{ntPermiso='no-soportado';return ntPermiso}):Promise.resolve('no-soportado')}
 const ntGestor=NT?NT.crearGestor({
  estado:()=>({subjects:S.subjects,activities:S.activities,periods:S.periods,acad:S.acad,noClass:s=>noClass(s),fmt:m=>fmt(m)}),
  prefs:()=>S.settings.notif,ahora:()=>Date.now(),plataforma:ntPlat,
@@ -5341,7 +5345,7 @@ function ntPermisoInfo(){
 }
 function ntPlataformaTxt(){
  const n=ntPlat?ntPlat.nombre:'web';
- if(n==='android')return 'Los avisos se programan en este teléfono y salen aunque UniTrack esté cerrado (según la batería y los permisos de Android).';
+ if(n==='android')return 'UniTrack deja programados los avisos de los próximos 14 días en el sistema de alarmas de Android, para que puedan salir aunque la app esté cerrada. Para cuidar la batería, Android puede retrasar un aviso unos minutos, y algunos fabricantes (Xiaomi, Huawei, Samsung, Oppo…) limitan las apps en segundo plano: si no te llegan, revisa en los ajustes de Android → Aplicaciones → UniTrack → Batería que no esté restringida. UniTrack no cambia esos ajustes por ti. Abre la app de vez en cuando para que se programen los avisos nuevos.';
  if(n==='windows')return 'Los avisos aparecen como notificaciones de Windows mientras UniTrack esté en ejecución (ventana o bandeja).';
  return 'En la web y en la app instalada, los avisos del sistema salen mientras UniTrack esté abierto o activo en segundo plano. Para recibirlos con la aplicación completamente cerrada hace falta la versión Android o Windows (en preparación).'+(ntSeg==='registrado'?' Este navegador además permite comprobaciones periódicas en segundo plano (experimental).':'');
 }
@@ -5388,6 +5392,7 @@ function ntPantalla(){
  <div class="card ntdim2">
   <div class="ntb"><div class="ntrow"><span class="ti sm t-green">${NT_IC.permiso}</span><div class="nt-t"><b>Notificaciones del sistema <span class="ntbadge ${pi.c}" id="ntBadge">${esc(pi.b)}</span></b><span id="ntEst" role="status">${esc(pi.t)}</span></div></div>
   <div class="ntopt">${ntPermiso==='pendiente'&&ntPlat&&ntPlat.capacidades.sistema?`<button type="button" class="btn sm pri" data-ntperm>Permitir notificaciones</button>`:''}<button type="button" class="btn sm" data-ntprueba>Enviar notificación de prueba</button><span class="hint" id="ntPruebaMsg" role="status"></span></div>
+  ${ntPlat&&ntPlat.nombre==='android'&&ntPlat.exactas&&ntExacto&&ntExacto!=='no-soportado'?`<div class="ntopt"><span class="hint" id="ntExactoTxt">Avisos puntuales: ${ntExacto==='concedido'?'activados. Los avisos salen a la hora indicada.':'desactivados. Android puede retrasar los avisos unos minutos para ahorrar batería.'}</span>${ntExacto==='concedido'?'':'<button type="button" class="btn sm" data-ntexact>Activar avisos puntuales</button>'}</div>`:''}
   <p class="hint ntpl">${esc(ntPlataformaTxt())}</p></div>
  </div>
 
@@ -5429,6 +5434,7 @@ document.addEventListener('change',e=>{
 function ntRefTick(){ntFirma='';ntTick()}
 document.addEventListener('click',e=>{
  const T=e.target.closest?e.target:null;if(!T)return;
+ if(T.closest('[data-ntexact]')){msg('Avisos puntuales','<p style="margin:0 0 8px">Por defecto Android puede retrasar los avisos unos minutos para ahorrar batería. Si quieres que salgan a la hora exacta, Android te llevará a su pantalla <b>Alarmas y recordatorios</b>, donde puedes permitirlo para UniTrack.</p><p style="margin:0">Es opcional y puedes quitarlo cuando quieras en esa misma pantalla.</p>',[{t:'Ahora no'},{t:'Abrir ajustes de Android',pri:true,fn:async()=>{try{await ntPlat.pedirExactas()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntGestor.olvidarProgramacion();ntTick()}}]);return}
  if(T.closest('[data-ntnew]')){location.hash='#actividades';setTimeout(()=>openAct(null,{date:todayS()}),150);return}
  if(T.closest('[data-ntperm]')){ntExplicar(async()=>{try{await ntPlat.pedirPermiso()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntTick()});return}
  if(T.closest('[data-ntprueba]')){
@@ -5450,6 +5456,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)ntTick()})
 /* gancho de pruebas (solo lectura): qué avisos existen entre dos instantes con los datos y preferencias actuales */
 window.__nt=Object.freeze({tick:()=>ntTick(),revisar:()=>ntGestor.revisar(),lista:()=>ntGestor.lista(),pendientes:(a,b)=>NT.calcular({subjects:S.subjects,activities:S.activities,periods:S.periods,acad:S.acad,noClass:s=>noClass(s),fmt:m=>fmt(m)},ntPrefs(),a,b).map(n=>({id:n.id,cat:n.cat,cuando:n.cuando,titulo:n.titulo,silenciada:n.silenciada}))});
 setTimeout(()=>{ntLeerPermiso().then(()=>{ntPintar();ntTick()})},1200);
+/* app de Android (Capacitor): puente nativo; en la web esto no hace nada */
+try{if(esAndroid){UniTrackAndroid.iniciar(window,{alReanudar:()=>{ntLeerPermiso().then(()=>{ntPintar();ntRender();ntFirma='';if(ntGestor)ntGestor.olvidarProgramacion();ntTick()})}});if(ntPlat&&ntPlat.iniciar)ntPlat.iniciar().catch(()=>{})}}catch(e){}
 try{if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.tipo==='unitrack-ir'&&typeof e.data.ruta==='string'&&/^#[a-z]+$/.test(e.data.ruta))location.hash=e.data.ruta})}catch(e){}
 {const v0=VIEWS.configuracion;VIEWS.configuracion=()=>{v0();try{thMount()}catch(e){}const cs=[...$('v-configuracion').querySelectorAll('#v-configuracion > .card, #v-configuracion .cfg > .card')];const idx=[];
  cs.forEach((c,i)=>{const h=c.querySelector('h2');if(!h)return;const n=h.textContent.trim(),k=CFG_IC[n];if(!c.id)c.id='cfgc'+i;if(k){h.insertAdjacentHTML('afterbegin',`<span class="ti sm t-${CFG_COL[n]||'blue'}">${ic(k)}</span>`);h.classList.add('h2i')}idx.push([c.id,n,k])});
@@ -5938,7 +5946,7 @@ document.addEventListener('unitrack:cloud-error',()=>{try{cuentaMount()}catch(e)
 <script>
 /* Modo app: guarda la página para abrirla sin internet (solo cuando está en un sitio web propio). */
 try{
- if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!/(^|\.)claude\.(ai|com)$/.test(location.hostname)){
+ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!/(^|\.)claude\.(ai|com)$/.test(location.hostname)&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())){
   window.addEventListener('load',function(){
    var had=!!navigator.serviceWorker.controller,shown=false;
    navigator.serviceWorker.addEventListener('controllerchange',function(){if(had&&!shown){shown=true;try{toast('Hay una versión nueva de la app. Recarga la página para usarla.')}catch(e){}}had=true});
