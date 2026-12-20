@@ -269,7 +269,7 @@
       for (const it of nuevas.map(n => cargar().items.find(i => i.id === n.id)).filter(Boolean)) {
         let mostrada = false;
         if (puede && aMostrar.includes(it)) {
-          try { const t = textoSeguro(it, p); await o.plataforma.mostrar({ id: it.id, titulo: t.titulo, cuerpo: t.cuerpo, ruta: it.ruta, cat: it.cat }, { sonido: p.sonido }); mostrada = true; } catch (e) { mostrada = false; }
+          try { const t = textoSeguro(it, p); await o.plataforma.mostrar({ id: it.id, titulo: t.titulo, cuerpo: t.cuerpo, ruta: it.ruta, cat: it.cat, cuando: it.cuando }, { sonido: p.sonido }); mostrada = true; } catch (e) { mostrada = false; }
         }
         if (o.alNotificar) { try { o.alNotificar(it, { mostrada }); } catch (e) { /* un fallo de la interfaz no frena los avisos */ } }
       }
@@ -296,14 +296,14 @@
         await entregar([{ id, cat: 'sistema', cuando: t, titulo, cuerpo: cuerpo || '', ruta: ruta || '#cuenta', silenciada: enNoMolestar(t, p.noMolestar) }]);
         return true;
       },
-      /* Avisos futuros en plataformas que programan (Android). Compara con lo ya programado para no repetir el trabajo. */
-      async programar(dias7 = 7) {
+      /* Avisos futuros en plataformas que programan (Android): los próximos 14 días. Compara con lo ya programado para no repetir el trabajo. */
+      async programar(dias = 14) {
         const p = prefs(), pl = o.plataforma;
         if (!pl || !pl.capacidades || !pl.capacidades.programadas || !pl.programar) return { programados: 0, omitido: true };
         const t = ahora(), d = cargar();
         let lista = [];
         if (p.on && (await pl.permiso()) === 'concedido') {
-          lista = calcular(o.estado ? o.estado() : {}, p, t, t + dias7 * DIA).filter(n => !n.silenciada && !d.entregadas[n.id]).map(n => {
+          lista = calcular(o.estado ? o.estado() : {}, p, t, t + dias * DIA).filter(n => !n.silenciada && !d.entregadas[n.id]).map(n => {
             const s = textoSeguro(n, p);
             return { id: n.id, cat: n.cat, cuando: n.cuando, titulo: s.titulo, cuerpo: s.cuerpo, ruta: n.ruta, sonido: p.sonido };
           });
@@ -314,6 +314,8 @@
         firma = f;
         return { programados: lista.length };
       },
+      /* Olvida lo último que se programó: la próxima llamada a programar() vuelve a sincronizar con la plataforma (p. ej. si cambió el permiso de alarmas exactas). */
+      olvidarProgramacion() { firma = null; },
       lista() { return cargar().items.slice().sort((a, b) => b.cuando - a.cuando || b.creada - a.creada); },
       noLeidas() { return cargar().items.filter(i => !i.leida).length; },
       marcarLeida(id) { const i = cargar().items.find(x => x.id === id); if (i && !i.leida) { i.leida = true; guardar(); } },
@@ -371,26 +373,73 @@
     };
   }
 
-  /* Android con Capacitor (@capacitor/local-notifications). PREPARADO Y PROBADO SOLO CON UN SUSTITUTO: no se ha ejecutado en un dispositivo. */
+  /* Android con Capacitor (@capacitor/local-notifications). Los avisos futuros se entregan al sistema de alarmas de Android (AlarmManager), así que salen
+     con UniTrack cerrado, y el plugin los vuelve a armar tras reiniciar el teléfono. Este adaptador se prueba aquí con un sustituto del plugin y, en
+     el navegador, con una cápsula simulada; la entrega real con la app cerrada solo se puede comprobar en un teléfono o emulador (docs/ANDROID.md).
+     - Identificador numérico estable por aviso (idNumerico): reprogramar nunca duplica.
+     - programar() solo toca lo que cambió: cancela lo que ya no corresponde y programa lo nuevo o modificado.
+     - Dos canales: con sonido y sin sonido (en Android el sonido pertenece al canal, no al aviso).
+     - Alarmas inexactas por defecto: no se pide ningún permiso especial ni se abre ninguna pantalla de ajustes. Si la persona activa «avisos puntuales»
+       (alarmas exactas) desde la pantalla de notificaciones, los avisos se programan exactos. */
+  const CANAL_AVISOS = 'unitrack-avisos', CANAL_SILENCIO = 'unitrack-silencio';
+  const MAX_PROGRAMADOS = 200;       // por debajo del tope de alarmas que Android permite por aplicación
+  const YA_SALIO = 2 * MIN;          // un aviso que venció hace más que esto ya lo mostró su alarma programada (o quedó en el centro 🔔)
   function idNumerico(texto) { let h = 5381; for (let i = 0; i < texto.length; i++) h = ((h * 33) ^ texto.charCodeAt(i)) >>> 0; return h % 2147483647 || 1; }
   function plataformaCapacitor(LN) {
-    const canal = 'unitrack-avisos';
+    const mapa = new Map();          // texto del aviso → identificador numérico (distinto aunque dos textos choquen)
+    let canales = null;
+    const idDe = texto => mapa.get(texto) || idNumerico(texto);
+    const asegurarCanales = () => canales || (canales = (async () => {
+      if (!LN.createChannel) return;
+      try { await LN.createChannel({ id: CANAL_AVISOS, name: 'Recordatorios de UniTrack', description: 'Clases, tareas, evaluaciones y recordatorios', importance: 4, visibility: 0, vibration: true }); } catch (e) { /* el canal ya existe */ }
+      try { await LN.createChannel({ id: CANAL_SILENCIO, name: 'Recordatorios sin sonido', description: 'Los mismos avisos, sin sonido', importance: 2, visibility: 0, vibration: false }); } catch (e) { /* el canal ya existe */ }
+    })());
+    const exactasOk = async () => { try { return !!LN.checkExactNotificationSetting && (await LN.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (e) { return false; } };
+    const pendientes = async () => { try { return ((await LN.getPending()) || {}).notifications || []; } catch (e) { return []; } };
+    const mismo = (p, d) => !!p && p.title === d.title && p.body === d.body && p.channelId === d.channelId && !!p.isExactNotification === !!d.isExactNotification
+      && !!p.schedule && new Date(p.schedule.at).getTime() === d.schedule.at.getTime() && ((p.extra && p.extra.ruta) || '') === d.extra.ruta;
     return {
       nombre: 'android',
-      capacidades: { sistema: true, programadas: true, segundoPlano: 'si-sin-probar' },
-      async iniciar() { try { if (LN.createChannel) await LN.createChannel({ id: canal, name: 'Recordatorios de UniTrack', description: 'Clases, tareas y evaluaciones', importance: 4, visibility: 0 }); } catch (e) { /* el canal ya existe */ } },
+      capacidades: { sistema: true, programadas: true, segundoPlano: 'alarmas-del-sistema', alarmasExactas: true },
+      async iniciar() { await asegurarCanales(); },
       async permiso() { try { return traducir((await LN.checkPermissions()).display); } catch (e) { return 'no-soportado'; } },
       async pedirPermiso() { try { return traducir((await LN.requestPermissions()).display); } catch (e) { return 'denegado'; } },
-      async mostrar(n) { await LN.schedule({ notifications: [{ id: idNumerico(n.id), title: n.titulo, body: n.cuerpo, channelId: canal, schedule: { at: new Date(Date.now() + 400) }, extra: { ruta: n.ruta } }] }); },
+      /* Alarmas exactas («avisos puntuales»): opcionales. 'concedido' | 'denegado' | 'no-soportado' */
+      async exactas() { try { return (await LN.checkExactNotificationSetting()).exact_alarm === 'granted' ? 'concedido' : 'denegado'; } catch (e) { return 'no-soportado'; } },
+      /* Abre la pantalla de Android «Alarmas y recordatorios» de UniTrack: solo la abre la persona, con un botón. */
+      async pedirExactas() { try { return (await LN.changeExactNotificationSetting()).exact_alarm === 'granted' ? 'concedido' : 'denegado'; } catch (e) { return 'no-soportado'; } },
+      /* Aviso inmediato (el que sale cuando la app está abierta, y la notificación de prueba). */
+      async mostrar(n, o) {
+        if (n.cuando && Date.now() - n.cuando > YA_SALIO) return;   // ya salió por su alarma programada
+        await asegurarCanales();
+        const id = idDe(n.id);
+        const pend = await pendientes();
+        if (!pend.some(p => p.id === id)) {
+          try { const ent = (await LN.getDeliveredNotifications()).notifications || []; if (ent.some(x => x.id === id)) return; } catch (e) { /* sin esa función: se muestra */ }
+        }
+        await LN.schedule({ notifications: [{ id, title: n.titulo, body: n.cuerpo, channelId: o && o.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS, schedule: { at: new Date(Date.now() + 400), allowWhileIdle: true }, extra: { ruta: n.ruta || '' }, isExactNotification: false }] });
+      },
+      /* Deja programado exactamente lo que dice la lista (avisos futuros): lo que sobra se cancela; lo nuevo o cambiado se programa; lo igual no se toca. */
       async programar(lista) {
-        const pend = await LN.getPending();
-        if (pend && pend.notifications && pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(x => ({ id: x.id })) });
-        const nuevas = lista.slice(0, 60).map(n => ({ id: idNumerico(n.id), title: n.titulo, body: n.cuerpo, channelId: canal, schedule: { at: new Date(n.cuando), allowWhileIdle: true }, extra: { ruta: n.ruta } }));
+        await asegurarCanales();
+        const exacto = await exactasOk();
+        const usados = new Set(), deseadas = new Map();
+        mapa.clear();
+        for (const n of lista.slice(0, MAX_PROGRAMADOS)) {
+          let k = 0, id;
+          do { id = idNumerico(k ? n.id + '#' + k : n.id); k++; } while (usados.has(id));
+          usados.add(id); mapa.set(n.id, id);
+          deseadas.set(id, { id, title: n.titulo, body: n.cuerpo, channelId: n.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS, schedule: { at: new Date(n.cuando), allowWhileIdle: true }, extra: { ruta: n.ruta || '' }, isExactNotification: exacto });
+        }
+        const pend = await pendientes();
+        const sobran = pend.filter(p => !deseadas.has(p.id));
+        if (sobran.length) await LN.cancel({ notifications: sobran.map(x => ({ id: x.id })) });
+        const vigentes = new Map(pend.filter(p => deseadas.has(p.id)).map(p => [p.id, p]));
+        const nuevas = [...deseadas.values()].filter(d => !mismo(vigentes.get(d.id), d));
         if (nuevas.length) await LN.schedule({ notifications: nuevas });
       },
     };
   }
-
   /* Windows con Tauri (@tauri-apps/plugin-notification). En escritorio el plugin NO programa: el aviso sale cuando UniTrack está en ejecución
      (ventana o bandeja). Sin probar en Windows. */
   function plataformaTauri(api) {

@@ -308,8 +308,9 @@ test('adaptador Capacitor (sustituto): cancela lo pendiente y programa con ident
   const a = N.plataformaCapacitor(LN);
   assert.equal(await a.permiso(), 'concedido'); assert.equal(await a.pedirPermiso(), 'denegado');
   await a.programar([{ id: 'cl|s1|x1|2027-03-01', titulo: 'T', cuerpo: 'C', cuando: dia(LUNES, 9, 45), ruta: '#horario' }]);
-  assert.deepEqual(llamadas.map(x => x[0]), ['cancel', 'schedule']);
-  const sch = llamadas[1][1].notifications[0];
+  assert.deepEqual(llamadas.filter(x => x[0] !== 'canal').map(x => x[0]), ['cancel', 'schedule'], 'cancela lo que sobra y programa lo nuevo (los canales se crean aparte)');
+  assert.deepEqual(llamadas.filter(x => x[0] === 'canal').map(x => x[1].id).sort(), ['unitrack-avisos', 'unitrack-silencio']);
+  const sch = llamadas.find(x => x[0] === 'schedule')[1].notifications[0];
   assert.equal(sch.id, N.idNumerico('cl|s1|x1|2027-03-01')); assert.ok(Number.isInteger(sch.id) && sch.id > 0 && sch.id < 2147483648);
   assert.equal(sch.schedule.at.getTime(), dia(LUNES, 9, 45)); assert.equal(sch.schedule.allowWhileIdle, true);
   assert.equal(a.capacidades.programadas, true);
