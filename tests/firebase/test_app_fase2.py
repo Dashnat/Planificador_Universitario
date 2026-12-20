@@ -700,7 +700,9 @@ class PresentacionDePensums(_Ayudas, Fase2):
         self.assertEqual((meta['src'], meta['review']), ('biblioteca', 'pendiente'))
         for p_ in LIB['pensums']:
             self.assertTrue(p_['status'] and p_['file'] and p_['label'], 'los datos de la biblioteca (estado, archivo, observaciones) siguen completos: ' + p_['id'])
-        self.assertEqual({p_['status'] for p_ in LIB['pensums']}, {'extraido'})
+        # 25 pensums extraídos de PDF y 2 «referencia visual» (capturas de pantalla, ver docs/PENSUMS-PERSONALIZACION.md §2): ninguno verificado
+        self.assertEqual({p_['status'] for p_ in LIB['pensums'] if p_['id'] not in ('pen-eqb-1', 'pen-mus-1')}, {'extraido'})
+        self.assertEqual({p_['status'] for p_ in LIB['pensums'] if p_['id'] in ('pen-eqb-1', 'pen-mus-1')}, {'referencia'})
 
     def test_tarjetas_de_estadisticas_en_escritorio_y_movil(self):
         for vp, columnas in (({'width': 1100, 'height': 800}, 3), ({'width': 360, 'height': 740}, 3)):

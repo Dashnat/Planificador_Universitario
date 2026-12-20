@@ -497,9 +497,9 @@ class SyncFase1(Ayudas):
         c.fill('#cu-correo', 'ana@example.com'); c.fill('#cu-clave', base.CLAVE)
         c.click('#dCuenta form button[type=submit]')
         c.wait_for_selector('#dMsg[open]', timeout=15000)
-        self.assertIn('Unir los datos de este dispositivo', c.inner_text('#mTitle'))
+        self.assertIn('Vincular este dispositivo con tu cuenta', c.inner_text('#mTitle'))
         self.assertEqual(len(self.S(c)['subjects']), 1, 'todavía no se unió nada')
-        c.click('#mFoot button:has-text("Unir mis datos")')
+        c.click('#mFoot button:has-text("Unir con mi cuenta")')
         c.wait_for_function('() => (JSON.parse(localStorage.getItem("%s")).subjects || []).length === 2' % KEY, timeout=20000)
         nombres = {s['name'] for s in self.S(c)['subjects']}
         self.assertEqual(nombres, {'Diseño I', 'Materia solo de este dispositivo'})

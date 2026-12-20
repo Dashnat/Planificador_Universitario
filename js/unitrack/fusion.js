@@ -38,6 +38,9 @@ export function politicaDe(coleccion, id) {
 /* Nombres de campo cuyo valor es un conjunto de códigos de materia y los que no pueden coincidir (un código tiene un solo estado). */
 export const CONJUNTOS = Object.freeze(['passed', 'plan', 'conv', 'fail']);
 export const POSICIONALES = Object.freeze(['grades']);
+/* Conjuntos de códigos que se fusionan como los de arriba (unión de altas y bajas respecto a la base) pero NO compiten por el estado de la materia:
+ * `rem` = materias que la persona quitó de su plan (pensum personal). Una materia quitada puede seguir aprobada: no es lo mismo que «reprobada». */
+export const CONJUNTOS_LIBRES = Object.freeze(['rem']);
 export const MULTICONJUNTOS = Object.freeze(['log']);
 
 const esObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -151,7 +154,7 @@ function fusionarValor(b, l, r, camino, ctx) {
   if (Array.isArray(l) && Array.isArray(r)) {
     const nombre = camino.length ? camino[camino.length - 1] : '';
     const ba = Array.isArray(b) ? b : [];
-    if (typeof nombre === 'string' && CONJUNTOS.includes(nombre) && [ba, l, r].every(a => a.every(x => typeof x === 'string'))) return fusionarConjunto(ba, l, r);
+    if (typeof nombre === 'string' && (CONJUNTOS.includes(nombre) || CONJUNTOS_LIBRES.includes(nombre)) && [ba, l, r].every(a => a.every(x => typeof x === 'string'))) return fusionarConjunto(ba, l, r);
     if (typeof nombre === 'string' && MULTICONJUNTOS.includes(nombre) && !campoClave([b === undefined ? [] : b, l, r])) return fusionarMulticonjunto(ba, l, r);
     if (typeof nombre === 'string' && POSICIONALES.includes(nombre)) {
       const n = Math.max(ba.length, l.length, r.length), out = [];
@@ -204,7 +207,13 @@ export function fusionarRegistro(datos, opciones = {}) {
   };
   // El pensum ACTIVO («current») de dos dispositivos es de carreras/pensums distintos: mezclarlos materia por materia daría un pensum que no
   // existe. Se pregunta cuál queda activo; el avance de cada carrera|pensum vive en su propio registro (prog-…) y no se pierde con ninguna elección.
-  if (coleccion === 'pensumProgress' && id === 'current' && esObj(local) && esObj(remoto) && !eq(local.lib === undefined ? null : local.lib, remoto.lib === undefined ? null : remoto.lib)) {
+  const libDe = v => (esObj(v) && v.lib !== undefined ? v.lib : null);
+  if (coleccion === 'pensumProgress' && id === 'current' && esObj(local) && esObj(remoto) && !eq(libDe(local), libDe(remoto))) {
+    // Solo UN dispositivo cambió el pensum activo respecto a lo que ambos tenían (la base): no es un conflicto, es un cambio normal. El otro solo avanzó
+    // dentro del pensum anterior y ese avance ya vive en SU registro por carrera (prog-…), que se fusiona aparte: no se pierde nada. Sin base (primera
+    // vinculación) no se sabe quién cambió, y si los dos lo cambiaron a pensums distintos sí hay que preguntar.
+    if (esObj(base) && eq(libDe(local), libDe(base))) return { valor: copia(remoto), conflictos: [], pendientes: [], cambiaLocal: true, cambiaRemoto: false };
+    if (esObj(base) && eq(libDe(remoto), libDe(base))) return { valor: copia(local), conflictos: [], pendientes: [], cambiaLocal: false, cambiaRemoto: true };
     const c = { ruta: [], tipo: 'pensum-activo', base: copia(base), local: copia(local), remoto: copia(remoto), ganador: null, pendiente: true };
     return { valor: copia(local), conflictos: [c], pendientes: [c], cambiaLocal: false, cambiaRemoto: true };
   }

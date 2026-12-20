@@ -971,8 +971,8 @@ class AppCuenta(unittest.TestCase):
     def test_el_tour_de_configuracion_sigue_apuntando_a_sus_tarjetas(self):
         p = self.abrir(SEED_CON_DATOS, hash_='#configuracion')
         p.wait_for_selector('#v-configuracion .cfg')
-        nombres = p.evaluate('() => [1, 2, 3].map(n => { const c = document.querySelector("#v-configuracion .cfg .card:nth-child(" + n + ")"); return c ? c.querySelector("h2").textContent.trim() : null; })')
-        self.assertEqual(nombres, ['Preferencias', 'Respaldos', 'Borrar todos los datos'])
+        nombres = p.evaluate('() => [1, 2, 3, 4].map(n => { const c = document.querySelector("#v-configuracion .cfg .card:nth-child(" + n + ")"); return c ? c.querySelector("h2").textContent.trim() : null; })')
+        self.assertEqual(nombres, ['Preferencias', 'Notificaciones', 'Respaldos', 'Borrar todos los datos'])
 
 
 if __name__ == '__main__':

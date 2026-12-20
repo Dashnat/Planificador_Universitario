@@ -9,7 +9,7 @@ const ETIQUETA_CAMPO = {
   name: 'Nombre', code: 'Código', section: 'Sección', prof: 'Profesor', room: 'Aula', credits: 'Créditos', cr: 'Créditos', mode: 'Modalidad', color: 'Color',
   periodId: 'Período', start: 'Inicio', end: 'Fin', year: 'Año', type: 'Tipo', desc: 'Descripción', lit: 'Literal', attLim: 'Límite de faltas',
   day: 'Día', date: 'Fecha', done: 'Hecha', career: 'Carrera', university: 'Universidad', uni: 'Universidad', lib: 'Carrera y pensum', c: 'Carrera', p: 'Pensum',
-  grades: 'Notas', att: 'Asistencia', attH: 'Horas de asistencia', sessions: 'Horario', passed: 'Aprobadas', plan: 'En plan', conv: 'Convalidadas', fail: 'Reprobadas', off: 'Oferta por semestre', eq: 'Equivalencias aceptadas', meta: 'Datos del pensum',
+  grades: 'Notas', att: 'Asistencia', attH: 'Horas de asistencia', sessions: 'Horario', passed: 'Aprobadas', plan: 'En plan', conv: 'Convalidadas', fail: 'Reprobadas', off: 'Oferta por semestre', eq: 'Equivalencias aceptadas', meta: 'Datos del pensum', mod: 'Tus cambios al pensum', add: 'Materias agregadas', rem: 'Materias quitadas del plan', mv: 'Materias cambiadas de período', base: 'Pensum original', period: 'Período', pre: 'Prerrequisitos', co: 'Correquisitos',
   min: 'Minutos', goalH: 'Meta de horas', hour12: 'Formato de hora', weekStart: 'Inicio de semana', theme: 'Tema',
 };
 const NOMBRE_ESTADO = { passed: 'aprobada', plan: 'en plan', conv: 'convalidada', fail: 'reprobada' };

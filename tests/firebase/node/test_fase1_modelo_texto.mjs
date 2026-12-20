@@ -32,12 +32,22 @@ test('política: la carrera activa se pregunta; nunca gana otro dispositivo en s
   assert.ok(r.pendientes.length >= 1);
 });
 
-test('el pensum activo distinto en dos dispositivos es UNA decisión del registro completo; el mismo pensum se fusiona sin preguntar', () => {
+test('el pensum activo cambiado por UN solo dispositivo se aplica solo; si los DOS lo cambian a pensums distintos es UNA decisión del registro completo; el mismo pensum se fusiona sin preguntar', () => {
   const arq = { name: 'Arq', lib: { c: 'arq', p: 'p1' }, passed: ['A'], plan: [], conv: [], fail: [] };
   const med = { name: 'Med', lib: { c: 'med', p: 'p1' }, passed: ['M'], plan: [], conv: [], fail: [] };
-  const r = fusionarRegistro({ base: arq, local: arq, remoto: med }, { coleccion: 'pensumProgress', id: 'current' });
+  const ing = { name: 'Ing', lib: { c: 'ing', p: 'p1' }, passed: ['I'], plan: [], conv: [], fail: [] };
+  // solo la nube cambió de carrera (este dispositivo solo avanzó en la anterior): cambio normal, sin preguntar
+  const soloRemoto = fusionarRegistro({ base: arq, local: { ...arq, passed: ['A', 'B'] }, remoto: med }, { coleccion: 'pensumProgress', id: 'current' });
+  assert.equal(soloRemoto.pendientes.length, 0); assert.deepEqual(soloRemoto.valor, med);
+  // solo este dispositivo cambió de carrera: se conserva y se sube
+  const soloLocal = fusionarRegistro({ base: arq, local: med, remoto: { ...arq, passed: ['A', 'C'] } }, { coleccion: 'pensumProgress', id: 'current' });
+  assert.equal(soloLocal.pendientes.length, 0); assert.deepEqual(soloLocal.valor, med);
+  // los dos cambiaron de carrera a pensums distintos: hay que preguntar
+  const r = fusionarRegistro({ base: arq, local: med, remoto: ing }, { coleccion: 'pensumProgress', id: 'current' });
   assert.equal(r.pendientes.length, 1); assert.equal(r.pendientes[0].tipo, 'pensum-activo');
-  assert.deepEqual(r.valor.lib, arq.lib, 'mientras tanto se conserva el de este dispositivo');
+  assert.deepEqual(r.valor.lib, med.lib, 'mientras tanto se conserva el de este dispositivo');
+  // sin base (primera vinculación) no se sabe quién cambió: se pregunta
+  assert.equal(fusionarRegistro({ base: undefined, local: arq, remoto: med }, { coleccion: 'pensumProgress', id: 'current' }).pendientes.length, 1);
   const mismo = fusionarRegistro({ base: arq, local: { ...arq, passed: ['A', 'B'] }, remoto: { ...arq, passed: ['A', 'C'] } }, { coleccion: 'pensumProgress', id: 'current' });
   assert.equal(mismo.pendientes.length, 0);
   assert.deepEqual(mismo.valor.passed.slice().sort(), ['A', 'B', 'C']);
@@ -65,7 +75,7 @@ test('textos de las decisiones: en español, con el nombre de la materia y los d
   assert.equal(t.items.length, 1);
   assert.deepEqual([t.items[0].local, t.items[0].remoto], ['55', '70']);
   assert.equal(t.items[0].clave, claveConflicto(r.pendientes[0]));
-  const p = fusionarRegistro({ base: { name: 'A', lib: { c: 'arq', p: 'p' } }, local: { name: 'Arquitectura', lib: { c: 'arq', p: 'p' } }, remoto: { name: 'Medicina', lib: { c: 'med', p: 'p' } } }, { coleccion: 'pensumProgress', id: 'current' });
+  const p = fusionarRegistro({ base: { name: 'A', lib: { c: 'ing', p: 'p' } }, local: { name: 'Arquitectura', lib: { c: 'arq', p: 'p' } }, remoto: { name: 'Medicina', lib: { c: 'med', p: 'p' } } }, { coleccion: 'pensumProgress', id: 'current' });
   const tp = describirDecision({ ruta: 'pensumProgress/current', coleccion: 'pensumProgress', id: 'current', conflictos: p.conflictos, pendientes: p.pendientes, local: {}, remoto: {} });
   assert.equal(tp.titulo, 'Pensum activo');
   assert.deepEqual([tp.items[0].local, tp.items[0].remoto], ['Arquitectura', 'Medicina']);

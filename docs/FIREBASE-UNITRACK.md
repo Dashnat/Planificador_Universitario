@@ -61,10 +61,11 @@ El código no puede hacer ni comprobar nada de esto:
 
 | Suite | Cómo se ejecuta | Resultado (19 dic 2026) |
 |---|---|---|
-| Node (Firebase simulado) | `node --test --test-concurrency=1 tests/firebase/node/test_*.mjs` | 313 pruebas, 313 correctas |
+| Node (Firebase simulado) | `node --test --test-concurrency=1 tests/firebase/node/test_*.mjs` | 313 pruebas, 313 correctas (con las 26 de `tests/pensums/node`: 339/339, 20 dic 2026) |
 | Emulador oficial de Firestore (SDK real) | `cd tests/firebase/rules; $env:CI='true'; npm test` (Java 11+, ver su README) | 708 pruebas, 708 correctas (4 archivos) |
-| Navegador + módulos Node empaquetados | `python -m unittest discover -s tests/firebase -t .` (Playwright) | 156 pruebas, todas correctas (incluye la actualización con Service Worker) |
-| Calendario institucional (sin red) | `python -m unittest discover -s tests/calendar -t .` | 267 pruebas, todas correctas |
+| Navegador + módulos Node empaquetados | `python -m unittest discover -s tests/firebase -t .` (Playwright) | 156 pruebas, todas correctas (incluye la actualización con Service Worker); +11 de dos dispositivos en `tests/pensums/test_sync_automatica.py` (§17.10) |
+| Calendario institucional (sin red) | `python -m unittest discover -s tests/calendar -t .` | 267 pruebas correctas el 19 dic; el 20 dic se agregaron 7 del validador manual (ver `CALENDARIO-ACTUALIZACION-MANUAL.md`) |
+| Pensums (Educación Constitucional, «Editar mi pensum», sincronización de `mod`) | `python -m unittest discover -s tests/pensums -t .` y `node --test tests/pensums/node/test_*.mjs` | ver `docs/PENSUMS-PERSONALIZACION.md` §7 |
 
 Las cifras de las secciones 8–17 son las de cada etapa.
 
@@ -466,7 +467,7 @@ En «Mi cuenta» (con sesión), entre «Información académica» y «Seguridad�
 
 - Node (sin red): `test_fase0_modelo.mjs` (11), `test_fase0_fusion.mjs` (19), `test_fase0_motor.mjs` (26: escenarios + **10 semillas de convergencia** con 3 dispositivos, desconexiones y decisiones; `FUZZ_N=300` ejecuta 300 más), `test_fase0_infra.mjs` (14).
 - Navegador (app real + Firebase falso): `test_app_sync_fase0.py` (13; **sustituido en la Fase 1** por `test_app_sync_fase1.py`, que conserva posición de la tarjeta, apagada sin rastro, otra cuenta no hereda, móvil y Service Worker, y cambia lo demás porque ahora sí se sincroniza): posición de la tarjeta, oculta sin cuenta, actualización con Service Worker, apagada sin rastro, activar no envía nada, cola derivada y persistente, desactivar limpia, cerrar sesión, otra cuenta no hereda, sin IndexedDB, móvil.
-- `sw.js`: `plan-v56` (Fase 1: `plan-v57`; módulos nuevos en la lista; los módulos `js/…` se piden «red primero»: antes, con «copia primero», la primera recarga tras una actualización seguía usando el módulo viejo y la tarjeta tardaba una recarga más en verse. Prueba: `ActualizacionConServiceWorker`). Versión actual: `plan-v58` (subida en la estabilización de diciembre porque los módulos cambiaron desde `plan-v57`: así los clientes reinstalan el conjunto completo de una vez).
+- `sw.js`: `plan-v56` (Fase 1: `plan-v57`; módulos nuevos en la lista; los módulos `js/…` se piden «red primero»: antes, con «copia primero», la primera recarga tras una actualización seguía usando el módulo viejo y la tarjeta tardaba una recarga más en verse. Prueba: `ActualizacionConServiceWorker`). Versión actual: `plan-v60` (`plan-v58` fue la estabilización de diciembre; `plan-v60` agrega `js/pensum-personal.js` al conjunto básico para «Editar mi pensum», ver `docs/PENSUMS-PERSONALIZACION.md`).
 - Si una actualización no se ve: recarga la página **dos veces** (la primera instala el Service Worker nuevo) o, en DevTools → Application → Service Workers, marca «Update on reload» / «Unregister».
 
 ---
@@ -486,7 +487,7 @@ Primera fase en la que los datos **sí** viajan a la cuenta, y solo si la person
 
 **Primer inicio de sesión en un dispositivo nuevo** (flujo): abrir UniTrack → «Iniciar sesión» → pantalla «Recuperando tu información...» (el asistente de bienvenida no se muestra mientras tanto) → la cuenta se lee y se aplica en el dispositivo → se va a Inicio. Si la cuenta nunca se configuró, se muestra el asistente de siempre. Resultados posibles de `recuperarCuenta()`: `recuperado`, `recuperado-basico` (cuenta que aún no sincroniza datos pero tiene carrera y pensum en el perfil: se restauran desde la biblioteca y no se pide el asistente), `decisiones` (se abre «Revisar y decidir»), `sin-configurar`, `error` (diálogo con «Reintentar» / «Continuar sin recuperar»; nada se borra) y `sin-sesion`. También ocurre al abrir la app cuando ya hay una cuenta conocida pero el dispositivo está vacío.
 
-Dispositivo **con datos propios** que inicia sesión en una cuenta que ya sincroniza: se pregunta «¿Unir los datos de este dispositivo con los de tu cuenta?» (nunca se unen solos). «No sincronizar aquí» se recuerda (`…:sync-rechazo-v1`, clave nueva) y no vuelve a preguntar.
+Dispositivo **con datos propios** que inicia sesión en una cuenta que ya sincroniza: se muestra la ventana «Vincular este dispositivo con tu cuenta» (qué hay en cada lado y dos opciones; nunca se unen solos; ver §17.10). «No sincronizar aquí» se recuerda (`…:sync-rechazo-v1`, clave nueva) y no vuelve a preguntar.
 
 ### 17.2 Módulos (`js/unitrack/`)
 
@@ -665,3 +666,29 @@ El Firebase falso ganó: `exists()` en el intérprete de reglas, transacciones o
 - Los datos locales de un dispositivo compartido siguen siendo del dispositivo: lo cubre el aviso de «otra cuenta» (hallazgo 4), no aislamiento por cuenta.
 - La marca de origen (…:sync-origen-v1) se crea al vincular una cuenta con esta versión: un dispositivo que ya había mezclado cuentas antes no la tiene y esa guarda no puede reconstruir el pasado.
 - **Depende de las reglas publicadas:** el bloqueo solo protege en producción si las reglas publicadas en Firebase Console incluyen `accountState` y `accountOpen` (§0.4). La intervención no publicó nada; el propietario indica que las reglas están publicadas, pero el repositorio no puede comprobar qué versión.
+
+### 17.10 Sincronización automática entre dispositivos ya vinculados · primera vinculación (20 dic 2026)
+
+**Qué se pidió:** que los cambios normales (materias agregadas, quitadas, movidas de período, contadores, avance) lleguen a los demás dispositivos **sin pedir confirmación**, y que solo la **primera vinculación** de un dispositivo con datos propios exija una decisión explícita. Se adaptó el motor existente (`motor.js`, `sincronizador.js`, `sombra.js`, `cola.js`, `fusion.js`); **no se construyó un segundo motor**. Las reglas de Firestore, Storage, Blaze, Cloud Functions y `FLAGS.sincronizacionAutomatica` (`false`) **no se tocaron**; el interruptor «Sincronización de datos · beta» y sus estados de diagnóstico se conservan.
+
+| | Dispositivo **ya vinculado** | **Primera vinculación** |
+|---|---|---|
+| Cuándo | la sincronización está activa aquí y la sombra marca «vinculada» (`meta.vinculada`, IndexedDB) | este dispositivo tiene datos propios, la cuenta ya sincroniza y aquí aún no se unió |
+| Cambios remotos normales | se aplican solos (`bajar`/`adoptar`), sin ventanas ni «Aceptar cambios» | — |
+| Qué se pregunta | **solo un conflicto real**: el mismo dato cambió distinto en los dos lados antes de sincronizar (queda en «Revisar y decidir»; mientras tanto se conserva lo local y **no** se envía ni se pisa) | la ventana «Vincular este dispositivo con tu cuenta», que muestra en dos listas **lo que hay en este dispositivo y lo que hay en tu cuenta** (pensum, materias, períodos, tareas, aprobadas, carreras con avance, cambios en el pensum) |
+| Opciones | — | **Usar mi cuenta** (donde los dos tienen datos gana la cuenta; lo que solo existe aquí se conserva y se guarda también en la cuenta) · **Unir con mi cuenta** (fusión de tres vías segura; si lo mismo cambió distinto se pregunta) · **No sincronizar aquí** (se recuerda) · cerrar sin elegir = decidir más tarde (no cambia nada) |
+| Antes de tocar nada | — | copia de seguridad («Antes de activar la sincronización»); no se borra nada local ni se sube nada hasta elegir |
+| Persistencia | interruptor por cuenta y dispositivo (`…:sync-beta-v1`), marca de origen (`…:sync-origen-v1`) y sombra en IndexedDB: sobreviven a cerrar el navegador y a cerrar/abrir sesión; no vuelve a salir la ventana | la elección se materializa al terminar la vinculación (sombra `vinculada`); no es una variable temporal |
+| Dispositivo vacío | recibe la cuenta directamente («Recuperando tu información…»), sin preguntar: no hay nada local que proteger | — |
+
+**Cambios de código**
+
+- `sincronizador.js`: `resumenVinculacion(uid)` (solo lectura: cuenta registros de este dispositivo y de la nube) y la opción `activar(uid, { cuentaManda })`, que aplica la política de «dispositivo vacío» (`nubePrimero`) **solo durante la primera pasada**; al terminar la vinculación se descarta.
+- `index.html`: `ofrecerUnion` pasó de un diálogo de sí/no a la ventana descrita arriba (helpers `pvLista`).
+- `fusion.js`: **el pensum activo (`pensumProgress/current`) cambiado por UN solo dispositivo ya no pregunta**: si el otro solo avanzó dentro del pensum anterior, ese avance vive en su propio registro `prog-…` (se fusiona aparte y no se pierde) y el cambio de carrera es un cambio normal. Sigue preguntando si **los dos** cambiaron a pensums distintos o si no hay base (primera vinculación).
+- `pensum-personal.js`: el código interno de una materia propia sin código es único por creación (`PERS-XXXXXX`). Antes `PERS-001` en dos dispositivos se tomaba por «la misma materia con datos distintos» y producía un conflicto falso al unirse (hallazgo de la prueba de dos dispositivos).
+- `sw.js`: `plan-v60` (luego `plan-v61`: `js/notificaciones.js` en el conjunto básico y manejadores de notificaciones; ver `docs/NOTIFICACIONES.md`).
+
+**Pruebas (Firebase SIMULADO: la nube falsa se copia entre dos contextos de navegador; las reglas reales se interpretan con el evaluador propio. No se usó Firebase real)** — `tests/pensums/test_sync_automatica.py`, 11 pruebas: (1) dos dispositivos vinculados reciben cambios solos; (2) materia agregada en ambos; (3) materia quitada en ambos; (4) materia movida de período en ambos; (5) contadores iguales en los dos; (6) dispositivo nuevo sin datos recupera la cuenta sin preguntar; (7) dispositivo con datos propios antes de iniciar sesión: la ventana muestra los dos lados, no cambia nada antes de elegir, «Usar mi cuenta» y «Unir con mi cuenta» (con copia de seguridad y sin volver a preguntar tras reabrir); (8) conflicto real (los dos mueven la misma materia a períodos distintos): se pregunta, B conserva lo suyo y la nube no se pisa; (9) sin conexión y recuperación; (10) cerrar y reabrir el navegador, y cerrar sesión y volver a entrar sin repetir la vinculación; además cambios distintos simultáneos que se unen sin preguntar. Se ajustaron 4 pruebas existentes: el diálogo nuevo (`test_app_sync_fase1`), la política del pensum activo (`test_fase1_modelo_texto`, `test_fase1_nube`) y su texto de decisión.
+
+**Límites / sin verificar:** no se probó con dos dispositivos reales ni con Firebase real; la «escucha en vivo» entre dispositivos (`onSnapshot`) se comprobó con el SDK falso y con el emulador en fases anteriores, pero en estas pruebas la nube se pasa de un contexto al otro entre pasadas; el interruptor beta sigue existiendo (la sincronización automática por defecto, sin interruptor, queda para cuando se compruebe su estabilidad); un dispositivo que cierra la ventana de vinculación sin elegir no sincroniza hasta que decida.

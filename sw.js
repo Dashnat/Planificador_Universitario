@@ -1,9 +1,9 @@
 /* Service worker del Planificador universitario.
    Guarda la app para que abra sin internet. Cambia VERSION al publicar una actualización. */
-const VERSION = 'plan-v58';
+const VERSION = 'plan-v61';
 // 'reload' ignora la caché HTTP del servidor: así una versión nueva nunca guarda archivos viejos.
 // Archivos sin los que la app no abre: si falta alguno, la instalación falla (y se reintenta).
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const SHELL = ['./', './index.html', './js/pensum-personal.js', './js/notificaciones.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 // Archivos que mejoran la experiencia (lector de PDF local): se guardan uno a uno y, si faltan, no impiden instalar.
 const OPCIONALES = ['./pdf.min.js', './pdf.worker.min.js',
   // Cuenta UniTrack (Firebase): módulos propios, para que la app abra igual sin internet.
@@ -26,7 +26,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== 'unitrack-notif').map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -71,4 +71,45 @@ self.addEventListener('fetch', e => {
     fetch(req).then(r => { if (r.ok || r.type === 'opaque') { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); } return r; })
       .catch(() => caches.match(req))
   );
+});
+
+// ---- Notificaciones (ver docs/NOTIFICACIONES.md) ----
+// La página guarda aquí la agenda de las próximas 48 h (ya con el texto que se puede mostrar fuera de la app). Si el navegador ofrece
+// «sincronización periódica en segundo plano» (Chrome en Android con la PWA instalada, de forma EXPERIMENTAL), este archivo muestra lo que venció
+// aunque la app esté cerrada. Sin esa función, los avisos del sistema salen mientras UniTrack esté abierto o activo. Web Push (con la app
+// cerrada, de forma fiable) necesita un servidor que lo envíe: no hay ninguno y no se ha activado ningún servicio de pago.
+const CACHE_NOTIF = 'unitrack-notif';
+const AGENDA = './__agenda-notificaciones';
+async function leerAgenda() {
+  try { const c = await caches.open(CACHE_NOTIF), r = await c.match(AGENDA); return r ? await r.json() : { lista: [], mostradas: {} }; } catch (e) { return { lista: [], mostradas: {} }; }
+}
+async function guardarAgenda(x) {
+  const c = await caches.open(CACHE_NOTIF);
+  await c.put(AGENDA, new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } }));
+}
+self.addEventListener('message', e => {
+  const d = e.data;
+  if (d && d.tipo === 'unitrack-agenda' && Array.isArray(d.lista)) e.waitUntil(leerAgenda().then(a => guardarAgenda({ lista: d.lista.slice(0, 200), mostradas: a.mostradas || {} })));
+});
+async function mostrarVencidas() {
+  const a = await leerAgenda(), ahora = Date.now(), mostradas = a.mostradas || {};
+  let n = 0;
+  for (const x of a.lista || []) {
+    if (x.cuando > ahora || ahora - x.cuando > 30 * 60000 || mostradas[x.id]) continue; // solo lo que venció hace poco y no se mostró ya
+    mostradas[x.id] = ahora;
+    if (n++ >= 3) continue;
+    await self.registration.showNotification(x.titulo, { body: x.cuerpo, tag: x.id, icon: 'icon-192.png', badge: 'icon-192.png', lang: 'es', data: { ruta: x.ruta, id: x.id } });
+  }
+  Object.keys(mostradas).forEach(k => { if (ahora - mostradas[k] > 2 * 86400000) delete mostradas[k]; });
+  await guardarAgenda({ lista: a.lista || [], mostradas });
+}
+self.addEventListener('periodicsync', e => { if (e.tag === 'unitrack-recordatorios') e.waitUntil(mostrarVencidas()); });
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const ruta = (e.notification.data && e.notification.data.ruta) || '';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    const c = cs[0];
+    if (c) { if (ruta) c.postMessage({ tipo: 'unitrack-ir', ruta }); return c.focus(); }
+    return self.clients.openWindow('./' + ruta);
+  }));
 });

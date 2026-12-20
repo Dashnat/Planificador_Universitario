@@ -206,7 +206,7 @@ test('el mismo conflicto con la otra elección («este dispositivo»): gana lo d
   assert.equal(A.S.subjects[1].att['2026-10-01'], 'a'); assert.equal(B.S.subjects[1].att['2026-10-01'], 'a');
 });
 
-test('dos dispositivos cambian de carrera a la vez: se pregunta cuál queda activa y el avance de NINGUNA se pierde', async () => {
+test('un dispositivo cambia de carrera mientras el otro avanza en la anterior: se aplica solo y el avance de NINGUNA se pierde', async () => {
   const { nube } = entorno();
   const A = crearDispositivo(nube, 'd-a'); await A.sync();
   const B = crearDispositivo(nube, 'd-b', vacio()); await B.sync({ nubePrimero: true });
@@ -216,13 +216,10 @@ test('dos dispositivos cambian de carrera a la vez: se pregunta cuál queda acti
   await A.sync();
   const rb = await B.sync();
   assert.equal(rb.ok, true);
-  const d = rb.decisiones.find(x => x.ruta === 'pensumProgress/current');
-  assert.ok(d, 'se pregunta cuál pensum queda activo'); assert.equal(d.pendientes[0].tipo, 'pensum-activo');
+  assert.equal(rb.decisiones.length, 0, 'solo A cambió de carrera: es un cambio normal, no se pregunta ' + JSON.stringify(rb.decisiones.map(x => x.ruta)));
   assert.ok(B.S.progreso['arq|pen-arq-1'].passed.includes('ARQ-102'), 'el avance nuevo de B en Arquitectura está a salvo');
-  // la persona deja activa Medicina (la de A); el avance de Arquitectura de B se une con el que A guardó
-  const rr = await B.sync({ resoluciones: decidirTodo(rb, 'remoto') });
-  assert.equal(rr.decisiones.length, 0, JSON.stringify(rr.decisiones.map(x => x.ruta)));
   assert.equal(B.S.pensum.lib.c, 'med'); assert.deepEqual(B.S.settings.lib, { c: 'med', p: 'pen-med-1' });
+  await B.sync(); await A.sync(); await B.sync();
   assert.deepEqual(B.S.progreso['arq|pen-arq-1'].passed.slice().sort(), ['ARQ-101', 'ARQ-102'], 'Arquitectura conserva lo aprobado en B y lo de A');
   await A.sync();
   assert.equal(proyeccion(A.S), proyeccion(B.S));

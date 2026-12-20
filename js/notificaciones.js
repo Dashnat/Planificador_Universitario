@@ -1,0 +1,421 @@
+/* UniTrack · notificaciones y recordatorios.
+ *
+ * Tres capas, para que el mismo motor sirva en la web, la PWA, Android (Capacitor) y Windows (Tauri):
+ *
+ *   1. MOTOR PURO   normalizarPrefs · calcular · enNoMolestar · textoSeguro   (sin DOM, sin red, sin almacenamiento; se prueba con Node)
+ *      «calcular» decide QUÉ avisos existen y CUÁNDO les toca, a partir del estado actual (horario, asistencia y los recordatorios que la persona
+ *      puso en cada actividad) y de las preferencias. No guarda nada: si una actividad se borra, se completa o cambia de fecha, el aviso viejo simplemente deja de salir
+ *      (cada aviso lleva un identificador que incluye la fecha y la hora, así que un cambio produce un aviso nuevo y el anterior desaparece).
+ *   2. GESTOR       crearGestor({…}): revisa lo que ya venció, lo guarda en el centro de notificaciones, evita duplicados, respeta «no molestar»
+ *      y decide si además se muestra como notificación del sistema. También reprograma los avisos futuros en las plataformas que lo permiten.
+ *   3. ADAPTADORES  plataformaWeb · plataformaCapacitor · plataformaTauri: lo único que cambia entre plataformas (permiso, mostrar, programar).
+ *
+ * Lo que NO hace (y la documentación lo dice): enviar notificaciones con la app cerrada en la web sin un servidor (Web Push necesita uno y no
+ * hay ninguno); ni funcionar en Android o Windows hasta que se empaquete y se pruebe en esos dispositivos. Ver docs/NOTIFICACIONES.md.
+ *
+ * Zona horaria: todo se calcula con la hora LOCAL del dispositivo (Date local). Una clase «10:00» sale a las 10:00 del lugar donde estés.
+ */
+(function (raiz, fabrica) {
+  const M = fabrica();
+  if (typeof module === 'object' && module.exports) module.exports = M;
+  else raiz.UniTrackNotif = M;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const MIN = 60000;
+  const DIA = 86400000;
+  const ATRASO_MAX = 12 * 60 * MIN;     // un aviso que venció hace más de esto se guarda en el centro, pero no se vuelve a mostrar
+  const RECIENTE = 30 * MIN;            // solo se muestra como notificación del sistema si venció hace menos de esto
+  const MAX_EMERGENTES = 3;             // tope de ventanas del sistema por revisión (el resto queda en el centro)
+  const MAX_ITEMS = 200;
+  const CONSERVAR_ENTREGADAS = 45 * DIA;
+
+  /* Dos clases de avisos:
+       AUTOMÁTICOS    (clases, asistencia, resumen del horario): salen de tu horario y tienen ajustes generales.
+       PERSONALIZADOS (tareas y entregas, exámenes y exposiciones, calendario, otros): NO hay anticipación general; cada actividad lleva sus propios
+                      recordatorios (fecha y hora que eligió la persona al crear o editar la actividad). Aquí solo se decide si se muestran. */
+  const CATEGORIAS = [
+    { id: 'clases', nombre: 'Clases', desc: 'Aviso antes de que empiece cada clase de tu horario.', ruta: '#horario', grupo: 'auto' },
+    { id: 'asistencia', nombre: 'Asistencia', desc: 'Recordatorio para registrar tu asistencia después de clase.', ruta: '#asistencia', grupo: 'auto' },
+    { id: 'horario', nombre: 'Resumen del horario', desc: 'Resumen diario de tus clases de hoy.', ruta: '#horario', grupo: 'auto' },
+    { id: 'tareas', nombre: 'Tareas y entregas', desc: 'Entregas de proyecto y prácticas.', ruta: '#actividades', grupo: 'personal' },
+    { id: 'evaluaciones', nombre: 'Exámenes y exposiciones', desc: 'Exámenes parciales y finales, y exposiciones.', ruta: '#actividades', grupo: 'personal' },
+    { id: 'calendario', nombre: 'Actividades del calendario', desc: 'Reuniones, vacaciones y días feriados.', ruta: '#calendario', grupo: 'personal' },
+    { id: 'otros', nombre: 'Otros recordatorios', desc: 'Tus actividades personales.', ruta: '#actividades', grupo: 'personal' },
+    { id: 'sistema', nombre: 'Cuenta y sincronización', desc: 'Avisos importantes de tu cuenta, la sincronización y la seguridad.', ruta: '#cuenta', grupo: 'sistema' },
+  ];
+  const IDS_CAT = CATEGORIAS.map(c => c.id);
+  const NOMBRE_CAT = Object.fromEntries(CATEGORIAS.map(c => [c.id, c.nombre]));
+  const RUTA_CAT = Object.fromEntries(CATEGORIAS.map(c => [c.id, c.ruta]));
+
+  /* A qué categoría pertenece cada tipo de actividad del usuario (las categorías de «Nueva actividad»). */
+  const CAT_ACTIVIDAD = { parcial: 'evaluaciones', final: 'evaluaciones', exposicion: 'evaluaciones', entrega: 'tareas', practica: 'tareas', reunion: 'calendario', vacaciones: 'calendario', feriado: 'calendario', personal: 'otros' };
+  const ROTULO_ACT = { parcial: 'Examen parcial', final: 'Examen final', exposicion: 'Exposición', practica: 'Práctica', entrega: 'Entrega', reunion: 'Reunión', vacaciones: 'Vacaciones', feriado: 'Día feriado', personal: 'Actividad' };
+  const MAX_RECORDATORIOS = 5;
+
+  const ANTICIPACIONES = { clases: [5, 10, 15, 30], asistencia: [0, 5, 10, 15] };
+
+  /* ---------- utilidades de fecha (siempre hora local) ---------- */
+  const pad = n => String(n).padStart(2, '0');
+  function fecha(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+  function aFecha(d) { d = d instanceof Date ? d : new Date(d); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function enMin(f, min) { const d = fecha(f); return d ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, min).getTime() : NaN; }
+  function sumarDias(f, n) { const d = fecha(f); d.setDate(d.getDate() + n); return aFecha(d); }
+  function diaSemana(d) { return (d.getDay() + 6) % 7; } // 0 = lunes, como las sesiones del horario
+  function hm(s) { const m = /^(\d{2}):(\d{2})$/.exec(String(s || '')); if (!m) return null; const h = +m[1], mi = +m[2]; return h < 24 && mi < 60 ? h * 60 + mi : null; }
+  function rango(a, b) { const out = []; for (let f = a; f <= b; f = sumarDias(f, 1)) out.push(f); return out; }
+  function fechaHoraLocal(s) { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(s || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime() : NaN; }
+
+  function etiquetaMin(min) {
+    if (min <= 0) return 'este momento';
+    if (min % 1440 === 0) { const d = min / 1440; return d + (d === 1 ? ' día' : ' días'); }
+    if (min % 60 === 0) { const h = min / 60; return h + (h === 1 ? ' hora' : ' horas'); }
+    return min + ' min';
+  }
+
+  /* ---------- preferencias ---------- */
+  function prefsDefecto() {
+    return {
+      v: 2, on: false, act: 0, sonido: true, ocultar: false,
+      cat: { clases: true, asistencia: false, horario: false, tareas: true, evaluaciones: true, calendario: true, otros: true, sistema: true },
+      noMolestar: { on: false, desde: '22:00', hasta: '07:00' },
+      clases: { antes: 15 },
+      asistencia: { despues: 10 },
+      horario: { hora: '07:00' },
+    };
+  }
+  const esObj = x => x && typeof x === 'object' && !Array.isArray(x);
+  const bool = (x, d) => (typeof x === 'boolean' ? x : d);
+  const hora = (x, d) => (hm(x) !== null ? String(x) : d);
+  const cercano = (x, lista, d) => { const n = Math.round(+x); if (x === '' || x === null || x === undefined || !Number.isFinite(n)) return d; return lista.reduce((b, c) => (Math.abs(c - n) < Math.abs(b - n) ? c : b), lista[0]); };
+
+  /* Devuelve SIEMPRE un objeto completo y válido (lo desconocido o dañado vuelve al valor por defecto). Es lo que se guarda en S.settings.notif
+     y viaja con los ajustes de la cuenta (userTools/settings) sin tocar el sistema de sincronización.
+     MIGRACIÓN: las preferencias guardadas antes de esta versión (sin «v: 2») se convierten sin perder lo importante:
+       · interruptor general, sonido, ocultar detalles y «no molestar» se conservan tal cual;
+       · clases.antes y asistencia.despues se llevan al valor permitido más cercano (5/10/15/30 min y 0/5/10/15 min);
+       · resumen del horario conserva su hora; los interruptores de categoría pasan a las nuevas (entregas y prácticas seguían a «evaluaciones»;
+         las actividades personales seguían a «tareas»);
+       · se descartan los ajustes que ya no existen (anticipaciones generales de tareas, evaluaciones y calendario, días permitidos,
+         fechas del calendario académico y pensum): los recordatorios ahora se eligen en cada actividad. */
+  function normalizarPrefs(raw) {
+    const p = prefsDefecto(), r = esObj(raw) ? raw : {};
+    p.on = bool(r.on, p.on); p.sonido = bool(r.sonido, p.sonido); p.ocultar = bool(r.ocultar, p.ocultar);
+    { const a = Math.round(+r.act); p.act = Number.isFinite(a) && a > 0 ? a : 0; }
+    const c = esObj(r.cat) ? r.cat : {};
+    if (r.v >= 2) {
+      IDS_CAT.forEach(id => { p.cat[id] = bool(c[id], p.cat[id]); });
+    } else {
+      p.cat.clases = bool(c.clases, p.cat.clases); p.cat.asistencia = bool(c.asistencia, p.cat.asistencia); p.cat.horario = bool(c.horario, p.cat.horario);
+      p.cat.calendario = bool(c.calendario, p.cat.calendario); p.cat.sistema = bool(c.sistema, p.cat.sistema);
+      p.cat.evaluaciones = bool(c.evaluaciones, p.cat.evaluaciones); p.cat.tareas = bool(c.evaluaciones, p.cat.tareas); p.cat.otros = bool(c.tareas, p.cat.otros);
+    }
+    { const n = esObj(r.noMolestar) ? r.noMolestar : {}; p.noMolestar = { on: bool(n.on, false), desde: hora(n.desde, '22:00'), hasta: hora(n.hasta, '07:00') }; }
+    p.clases = { antes: cercano(esObj(r.clases) ? r.clases.antes : undefined, ANTICIPACIONES.clases, 15) };
+    p.asistencia = { despues: cercano(esObj(r.asistencia) ? r.asistencia.despues : undefined, ANTICIPACIONES.asistencia, 10) };
+    p.horario = { hora: hora(esObj(r.horario) ? r.horario.hora : undefined, '07:00') };
+    return p;
+  }
+
+  /* Recordatorios propios de una actividad, como instantes (ms). Admite lo nuevo (a.rems: lista de «AAAA-MM-DDTHH:MM» absolutos que eligió la
+     persona) y lo anterior (a.remindAt absoluto y a.reminder = minutos antes del inicio). Sin ninguno, la actividad no avisa: nada se inventa. */
+  function recordatoriosDe(a) {
+    const out = [], base = enMin(a.date, horaDeActividad(a));
+    (Array.isArray(a.rems) ? a.rems : []).slice(0, MAX_RECORDATORIOS).forEach(s => { const t = fechaHoraLocal(s); if (Number.isFinite(t)) out.push({ t, k: 'c' + s, abs: true }); });
+    if (a.remindAt) { const t = fechaHoraLocal(a.remindAt); if (Number.isFinite(t)) out.push({ t, k: 'c' + a.remindAt, abs: true }); }
+    else if (a.reminder != null && a.reminder !== '' && Number.isFinite(+a.reminder) && +a.reminder >= 0) out.push({ t: base - +a.reminder * MIN, k: String(+a.reminder), abs: false, antes: +a.reminder });
+    return out;
+  }
+
+  /* ¿El instante cae dentro del horario de «no molestar»? (puede cruzar la medianoche: 22:00 → 07:00) */
+  function enNoMolestar(ms, nm) {
+    if (!nm || !nm.on) return false;
+    const d = hm(nm.desde), h = hm(nm.hasta);
+    if (d === null || h === null || d === h) return false;
+    const t = new Date(ms), m = t.getHours() * 60 + t.getMinutes();
+    return d < h ? m >= d && m < h : m >= d || m < h;
+  }
+
+  /* ---------- el motor: qué avisos existen y cuándo les toca ---------- */
+  function categoriaDeActividad(cat) { return CAT_ACTIVIDAD[cat] || 'otros'; }
+
+  function horaDeActividad(a) { return a.start == null || a.start === '' ? 480 : +a.start; } // las de «todo el día» cuentan desde las 8:00, igual que el aviso dentro de la app
+
+  /* est = { subjects, activities, periods, acad, noClass(fechaISO) → boolean, fmt(minutos) → texto }
+     Devuelve los avisos cuyo momento cae en [desde, hasta] (milisegundos), ordenados. Cada uno: { id, cat, cuando, titulo, cuerpo, ruta, ref, silenciada }. */
+  function calcular(est, prefsRaw, desde, hasta) {
+    const p = normalizarPrefs(prefsRaw), out = [];
+    if (!p.on || !(hasta >= desde)) return out;
+    est = est || {};
+    const fmtH = typeof est.fmt === 'function' ? est.fmt : m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+    const sinClases = typeof est.noClass === 'function' ? est.noClass : () => false;
+    const periodos = new Map((est.periods || []).map(x => [x.id, x]));
+    const vistos = new Set();
+    const agregar = n => {
+      if (!(n.cuando >= desde && n.cuando <= hasta) || vistos.has(n.id)) return;
+      vistos.add(n.id);
+      n.silenciada = enNoMolestar(n.cuando, p.noMolestar);
+      if (!n.ruta) n.ruta = RUTA_CAT[n.cat];
+      out.push(n);
+    };
+    const f0 = aFecha(desde - DIA), f1 = aFecha(hasta + 2 * DIA);
+    const dias_ = rango(f0, f1);
+
+    /* clases, asistencia y resumen del día */
+    if (p.cat.clases || p.cat.asistencia || p.cat.horario) {
+      for (const dia of dias_) {
+        const wd = diaSemana(fecha(dia));
+        if (sinClases(dia)) continue; // feriados, vacaciones y días sin clases: ni avisos de clase ni de asistencia
+        const hoy = [];
+        for (const s of est.subjects || []) {
+          const per = periodos.get(s.periodId);
+          if (!per || !per.start || !per.end || dia < per.start || dia > per.end) continue;
+          for (const x of s.sessions || []) {
+            if (x.day !== wd) continue;
+            const reg = (s.att || {})[dia];
+            if (reg === 'c') continue; // clase cancelada
+            const sid = x.id || (x.day + '-' + x.start);
+            const aula = x.room || s.room ? ' · ' + (x.room || s.room) : '';
+            hoy.push({ s, x });
+            if (p.cat.clases) {
+              const a = p.clases.antes;
+              agregar({ id: `cl|${s.id}|${sid}|${dia}`, cat: 'clases', cuando: enMin(dia, x.start) - a * MIN, titulo: a ? `Clase en ${etiquetaMin(a)}` : 'Tu clase empieza ahora', cuerpo: `${s.name} · ${fmtH(x.start)}${aula}`, ref: s.id });
+            }
+            if (p.cat.asistencia && !reg) {
+              agregar({ id: `as|${s.id}|${sid}|${dia}`, cat: 'asistencia', cuando: enMin(dia, x.end) + p.asistencia.despues * MIN, titulo: 'Registra tu asistencia', cuerpo: `¿Cómo te fue en ${s.name}? Anótala en Asistencia.`, ref: s.id });
+            }
+          }
+        }
+        /* el resumen solo existe en días con clase (nunca en feriados, vacaciones ni días libres) */
+        if (p.cat.horario && hoy.length) {
+          hoy.sort((a, b) => a.x.start - b.x.start);
+          const lista = hoy.slice(0, 3).map(c => `${fmtH(c.x.start)} ${c.s.name}`).join(' · ') + (hoy.length > 3 ? ` · +${hoy.length - 3}` : '');
+          agregar({ id: `hr|${dia}`, cat: 'horario', cuando: enMin(dia, hm(p.horario.hora)), titulo: `Hoy tienes ${hoy.length} ${hoy.length === 1 ? 'clase' : 'clases'}`, cuerpo: lista });
+        }
+      }
+    }
+
+    /* actividades del usuario: SOLO sus recordatorios propios (fecha y hora que eligió en cada actividad). No hay anticipación general. */
+    for (const a of est.activities || []) {
+      if (a.st === 'hecha' || !fecha(a.date)) continue; // una actividad completada no genera ningún aviso
+      const cat = categoriaDeActividad(a.cat);
+      if (!p.cat[cat]) continue;
+      const f = fecha(a.date), cuando = a.start == null || a.start === '' ? '' : ' ' + fmtH(+a.start);
+      const detalle = `${ROTULO_ACT[a.cat] || 'Actividad'} · ${f.getDate()}/${f.getMonth() + 1}${cuando}`;
+      const marca = `${a.id}|${a.date}|${a.start == null ? '' : a.start}`;
+      const minutos = new Set();
+      for (const r of recordatoriosDe(a)) {
+        const clave = Math.round(r.t / MIN);
+        if (minutos.has(clave)) continue; // dos recordatorios del mismo elemento en el mismo minuto son uno solo
+        minutos.add(clave);
+        /* El identificador de un recordatorio con fecha propia NO incluye la fecha de la actividad: si la actividad se mueve, el aviso que ya salió no se repite. */
+        const id = r.abs ? `ac|${a.id}|r|${r.k}` : `ac|${marca}|r|${r.k}`;
+        agregar({ id, cat, cuando: r.t, titulo: `Recordatorio: ${a.name}`, cuerpo: r.abs ? detalle : `${detalle} · ${r.antes ? 'en ' + etiquetaMin(r.antes) : 'ahora'}`, ref: a.id });
+      }
+    }
+    return out.sort((x, y) => x.cuando - y.cuando || (x.id < y.id ? -1 : 1));
+  }
+
+  /* Lo que se muestra fuera de la app (pantalla bloqueada, centro de notificaciones del sistema). Nunca incluye notas ni asistencia.
+     Con «ocultar detalles» solo dice de qué categoría es el aviso. */
+  function textoSeguro(n, p) {
+    if (p && p.ocultar) return { titulo: 'UniTrack', cuerpo: `Tienes un aviso de ${(NOMBRE_CAT[n.cat] || 'UniTrack').toLowerCase()}` };
+    return { titulo: n.titulo, cuerpo: n.cuerpo };
+  }
+
+  /* ---------- el gestor ---------- */
+  function vacio() { return { v: 1, items: [], entregadas: {} }; }
+  function sanear(d) {
+    const x = d && typeof d === 'object' ? d : vacio();
+    const items = Array.isArray(x.items) ? x.items.filter(i => i && typeof i.id === 'string' && typeof i.titulo === 'string').map(i => ({
+      id: i.id, cat: IDS_CAT.includes(i.cat) ? i.cat : 'sistema', titulo: String(i.titulo).slice(0, 160), cuerpo: String(i.cuerpo || '').slice(0, 400),
+      cuando: +i.cuando || 0, ruta: typeof i.ruta === 'string' ? i.ruta : '', ref: typeof i.ref === 'string' ? i.ref : '', leida: !!i.leida, silenciada: !!i.silenciada, creada: +i.creada || +i.cuando || 0,
+    })) : [];
+    const ent = {}; if (x.entregadas && typeof x.entregadas === 'object') Object.keys(x.entregadas).forEach(k => { if (Number.isFinite(+x.entregadas[k])) ent[k] = +x.entregadas[k]; });
+    return { v: 1, items, entregadas: ent };
+  }
+
+  /* o = { estado(), prefs(), ahora(), almacen:{leer(),escribir(x)}, plataforma, alCambiar(), alNotificar(item,{mostrada}) } */
+  function crearGestor(o) {
+    let datos = null;
+    let firma = null; // nada programado todavía: la primera vez siempre se sincroniza (incluso con lista vacía, para cancelar lo anterior)
+    const ahora = () => (o.ahora ? o.ahora() : Date.now());
+    const prefs = () => normalizarPrefs(o.prefs ? o.prefs() : null);
+    const cargar = () => { if (!datos) datos = sanear(o.almacen && o.almacen.leer ? o.almacen.leer() : null); return datos; };
+    const guardar = () => {
+      const d = cargar();
+      const t = ahora();
+      Object.keys(d.entregadas).forEach(k => { if (t - d.entregadas[k] > CONSERVAR_ENTREGADAS) delete d.entregadas[k]; });
+      if (d.items.length > MAX_ITEMS) { d.items.sort((a, b) => (b.creada - a.creada)); const leidas = d.items.filter(i => i.leida), no = d.items.filter(i => !i.leida); d.items = no.concat(leidas).slice(0, MAX_ITEMS).sort((a, b) => b.creada - a.creada); }
+      if (o.almacen && o.almacen.escribir) o.almacen.escribir(d);
+      if (o.alCambiar) o.alCambiar();
+    };
+    const permitidoMostrar = async () => {
+      if (!o.plataforma) return false;
+      try { return (await o.plataforma.permiso()) === 'concedido'; } catch (e) { return false; }
+    };
+
+    async function entregar(nuevas) {
+      const p = prefs(), mostrables = [];
+      for (const n of nuevas) {
+        const it = { id: n.id, cat: n.cat, titulo: n.titulo, cuerpo: n.cuerpo, cuando: n.cuando, ruta: n.ruta || RUTA_CAT[n.cat] || '', ref: n.ref || '', leida: false, silenciada: !!n.silenciada, creada: ahora() };
+        cargar().items.unshift(it);
+        const reciente = ahora() - n.cuando <= RECIENTE;
+        if (!it.silenciada && reciente) mostrables.push(it);
+      }
+      guardar();
+      const puede = mostrables.length && await permitidoMostrar();
+      const aMostrar = mostrables.slice(-MAX_EMERGENTES);
+      for (const it of nuevas.map(n => cargar().items.find(i => i.id === n.id)).filter(Boolean)) {
+        let mostrada = false;
+        if (puede && aMostrar.includes(it)) {
+          try { const t = textoSeguro(it, p); await o.plataforma.mostrar({ id: it.id, titulo: t.titulo, cuerpo: t.cuerpo, ruta: it.ruta, cat: it.cat }, { sonido: p.sonido }); mostrada = true; } catch (e) { mostrada = false; }
+        }
+        if (o.alNotificar) { try { o.alNotificar(it, { mostrada }); } catch (e) { /* un fallo de la interfaz no frena los avisos */ } }
+      }
+    }
+
+    const api = {
+      /* Revisa lo que ya venció y todavía no se entregó. Devuelve una promesa con los avisos nuevos. */
+      async revisar() {
+        const p = prefs(), t = ahora(), d = cargar();
+        if (!p.on) return { nuevas: [] };
+        /* Nada que haya vencido ANTES de activar las notificaciones (o mientras estuvieron apagadas) se entrega después: sin avisos atrasados. */
+        const cand = calcular(o.estado ? o.estado() : {}, p, Math.max(t - ATRASO_MAX, p.act || 0), t).filter(n => !d.entregadas[n.id]);
+        cand.forEach(n => { d.entregadas[n.id] = t; });
+        if (cand.length) await entregar(cand); else guardar();
+        return { nuevas: cand };
+      },
+      /* Aviso del propio sistema (cuenta, sincronización, seguridad). Respeta el interruptor general y el de la categoría. clave evita repetirlo el mismo día. */
+      async avisar({ clave, titulo, cuerpo, ruta }) {
+        const p = prefs(), t = ahora();
+        if (!p.on || !p.cat.sistema || !clave) return false;
+        const id = `sy|${clave}|${aFecha(t)}`, d = cargar();
+        if (d.entregadas[id]) return false;
+        d.entregadas[id] = t;
+        await entregar([{ id, cat: 'sistema', cuando: t, titulo, cuerpo: cuerpo || '', ruta: ruta || '#cuenta', silenciada: enNoMolestar(t, p.noMolestar) }]);
+        return true;
+      },
+      /* Avisos futuros en plataformas que programan (Android). Compara con lo ya programado para no repetir el trabajo. */
+      async programar(dias7 = 7) {
+        const p = prefs(), pl = o.plataforma;
+        if (!pl || !pl.capacidades || !pl.capacidades.programadas || !pl.programar) return { programados: 0, omitido: true };
+        const t = ahora(), d = cargar();
+        let lista = [];
+        if (p.on && (await pl.permiso()) === 'concedido') {
+          lista = calcular(o.estado ? o.estado() : {}, p, t, t + dias7 * DIA).filter(n => !n.silenciada && !d.entregadas[n.id]).map(n => {
+            const s = textoSeguro(n, p);
+            return { id: n.id, cat: n.cat, cuando: n.cuando, titulo: s.titulo, cuerpo: s.cuerpo, ruta: n.ruta, sonido: p.sonido };
+          });
+        }
+        const f = lista.map(n => n.id + '@' + n.cuando).join(',');
+        if (f === firma) return { programados: lista.length, sinCambios: true };
+        await pl.programar(lista);
+        firma = f;
+        return { programados: lista.length };
+      },
+      lista() { return cargar().items.slice().sort((a, b) => b.cuando - a.cuando || b.creada - a.creada); },
+      noLeidas() { return cargar().items.filter(i => !i.leida).length; },
+      marcarLeida(id) { const i = cargar().items.find(x => x.id === id); if (i && !i.leida) { i.leida = true; guardar(); } },
+      marcarTodas() { let c = false; cargar().items.forEach(i => { if (!i.leida) { i.leida = true; c = true; } }); if (c) guardar(); },
+      eliminar(id) { const d = cargar(); const n = d.items.length; d.items = d.items.filter(i => i.id !== id); if (d.items.length !== n) guardar(); },
+      eliminarLeidas() { const d = cargar(); const n = d.items.length; d.items = d.items.filter(i => !i.leida); if (d.items.length !== n) guardar(); },
+      vaciarTodo() { datos = vacio(); firma = null; guardar(); },
+      /* Si la persona registra la asistencia después de que llegó el aviso, el aviso pendiente deja de tener sentido. */
+      resolverAsistencia(estado) {
+        const d = cargar(); let c = false;
+        d.items.forEach(i => {
+          if (i.cat !== 'asistencia' || i.leida) return;
+          const m = /^as\|([^|]+)\|[^|]+\|(\d{4}-\d{2}-\d{2})$/.exec(i.id); if (!m) return;
+          const s = (estado.subjects || []).find(x => x.id === m[1]);
+          if (!s || (s.att || {})[m[2]]) { i.leida = true; c = true; }
+        });
+        if (c) guardar();
+      },
+    };
+    return api;
+  }
+
+  /* ---------- adaptadores de plataforma ---------- */
+  const ESTADO_PERMISO = { granted: 'concedido', denied: 'denegado', default: 'pendiente', prompt: 'pendiente', 'prompt-with-rationale': 'pendiente' };
+  const traducir = x => ESTADO_PERMISO[x] || 'pendiente';
+
+  /* Web y PWA: Notification API + Service Worker. Los avisos del sistema llegan mientras el navegador o la PWA estén activos; con la app cerrada
+     solo existe el intento «experimental» de sincronización periódica en segundo plano (Chrome en Android con la PWA instalada). */
+  function plataformaWeb(w) {
+    const N = w && w.Notification;
+    const sw = () => (w.navigator && w.navigator.serviceWorker) || null;
+    return {
+      nombre: 'web',
+      capacidades: { sistema: !!N, programadas: false, segundoPlano: 'limitado' },
+      async permiso() { return N ? traducir(N.permission) : 'no-soportado'; },
+      async pedirPermiso() { if (!N) return 'no-soportado'; try { return traducir(await N.requestPermission()); } catch (e) { return 'denegado'; } },
+      async mostrar(n, o) {
+        const opc = { body: n.cuerpo, tag: n.id, icon: 'icon-192.png', badge: 'icon-192.png', silent: !(o && o.sonido), lang: 'es', data: { ruta: n.ruta, id: n.id } };
+        let reg = null; try { reg = sw() && (await sw().getRegistration()); } catch (e) { reg = null; }
+        if (reg && reg.showNotification) await reg.showNotification(n.titulo, opc); else new N(n.titulo, opc);
+      },
+      /* Copia de la agenda para el Service Worker (sincronización periódica). */
+      async compartirAgenda(lista) {
+        try { const reg = sw() && (await sw().getRegistration()); if (reg && reg.active) { reg.active.postMessage({ tipo: 'unitrack-agenda', lista }); return true; } } catch (e) { /* sin SW: no pasa nada */ }
+        return false;
+      },
+      async habilitarSegundoPlano() {
+        try {
+          const reg = sw() && (await sw().ready);
+          if (!reg || !reg.periodicSync) return 'no-disponible';
+          await reg.periodicSync.register('unitrack-recordatorios', { minInterval: 6 * 3600 * 1000 });
+          return 'registrado';
+        } catch (e) { return 'no-disponible'; }
+      },
+    };
+  }
+
+  /* Android con Capacitor (@capacitor/local-notifications). PREPARADO Y PROBADO SOLO CON UN SUSTITUTO: no se ha ejecutado en un dispositivo. */
+  function idNumerico(texto) { let h = 5381; for (let i = 0; i < texto.length; i++) h = ((h * 33) ^ texto.charCodeAt(i)) >>> 0; return h % 2147483647 || 1; }
+  function plataformaCapacitor(LN) {
+    const canal = 'unitrack-avisos';
+    return {
+      nombre: 'android',
+      capacidades: { sistema: true, programadas: true, segundoPlano: 'si-sin-probar' },
+      async iniciar() { try { if (LN.createChannel) await LN.createChannel({ id: canal, name: 'Recordatorios de UniTrack', description: 'Clases, tareas y evaluaciones', importance: 4, visibility: 0 }); } catch (e) { /* el canal ya existe */ } },
+      async permiso() { try { return traducir((await LN.checkPermissions()).display); } catch (e) { return 'no-soportado'; } },
+      async pedirPermiso() { try { return traducir((await LN.requestPermissions()).display); } catch (e) { return 'denegado'; } },
+      async mostrar(n) { await LN.schedule({ notifications: [{ id: idNumerico(n.id), title: n.titulo, body: n.cuerpo, channelId: canal, schedule: { at: new Date(Date.now() + 400) }, extra: { ruta: n.ruta } }] }); },
+      async programar(lista) {
+        const pend = await LN.getPending();
+        if (pend && pend.notifications && pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(x => ({ id: x.id })) });
+        const nuevas = lista.slice(0, 60).map(n => ({ id: idNumerico(n.id), title: n.titulo, body: n.cuerpo, channelId: canal, schedule: { at: new Date(n.cuando), allowWhileIdle: true }, extra: { ruta: n.ruta } }));
+        if (nuevas.length) await LN.schedule({ notifications: nuevas });
+      },
+    };
+  }
+
+  /* Windows con Tauri (@tauri-apps/plugin-notification). En escritorio el plugin NO programa: el aviso sale cuando UniTrack está en ejecución
+     (ventana o bandeja). Sin probar en Windows. */
+  function plataformaTauri(api) {
+    return {
+      nombre: 'windows',
+      capacidades: { sistema: true, programadas: false, segundoPlano: 'solo-en-ejecucion' },
+      async permiso() { try { return (await api.isPermissionGranted()) ? 'concedido' : 'pendiente'; } catch (e) { return 'no-soportado'; } },
+      async pedirPermiso() { try { return traducir(await api.requestPermission()); } catch (e) { return 'denegado'; } },
+      async mostrar(n) { await api.sendNotification({ title: n.titulo, body: n.cuerpo }); },
+    };
+  }
+
+  function detectarPlataforma(w) {
+    try {
+      const cap = w && w.Capacitor;
+      if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform() && cap.Plugins && cap.Plugins.LocalNotifications) return plataformaCapacitor(cap.Plugins.LocalNotifications);
+      if (w && w.__TAURI__ && w.__TAURI__.notification) return plataformaTauri(w.__TAURI__.notification);
+    } catch (e) { /* cae a la web */ }
+    return plataformaWeb(w || {});
+  }
+
+  return {
+    CATEGORIAS, ANTICIPACIONES, NOMBRE_CAT, RUTA_CAT, ROTULO_ACT, MAX_RECORDATORIOS,
+    prefsDefecto, normalizarPrefs, recordatoriosDe, enNoMolestar, categoriaDeActividad, calcular, textoSeguro, etiquetaMin, aFecha, idNumerico,
+    crearGestor, plataformaWeb, plataformaCapacitor, plataformaTauri, detectarPlataforma,
+    _interno: { ATRASO_MAX, RECIENTE, MAX_EMERGENTES, MAX_ITEMS },
+  };
+});
