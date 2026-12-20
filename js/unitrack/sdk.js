@@ -6,7 +6,7 @@
  *   (getApps/getApp + una ranura en globalThis).
  * - Si no se puede cargar (sin conexión, bloqueado), se lanza un CloudError y la app sigue en modo local, sin tocar nada.
  */
-import { FIREBASE_CDN, firebaseConfig } from './config.js';
+import { baseDelSdk, firebaseConfig } from './config.js';
 import { CloudError } from './auth-errors.js';
 
 const RANURA = '__UNITRACK_FIREBASE__';
@@ -17,7 +17,7 @@ function ranura() {
 }
 
 export function urlDelSdk(nombre) {
-  return FIREBASE_CDN + '/' + nombre + '.js';
+  return baseDelSdk() + '/' + nombre + '.js';
 }
 
 /* importador: se puede sustituir en pruebas; por defecto es el import() del navegador. */

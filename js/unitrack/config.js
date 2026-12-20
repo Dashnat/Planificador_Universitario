@@ -8,6 +8,15 @@
 export const FIREBASE_VERSION = '13.5.1';
 export const FIREBASE_CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION;
 
+/* Dónde está el SDK. En la web (y la PWA) sale del CDN de Google, como siempre. En la app Android el SDK va EMPAQUETADO dentro de la app
+ * (carpeta vendor/firebase/, la crea scripts/android/construir-web.mjs) para que abrir la app o iniciar sesión no dependa de un CDN: el paquete
+ * web de Android define `window.UNITRACK_SDK_LOCAL` con la ruta relativa a este archivo. Sin esa variable (la web normal) se usa el CDN. */
+export function baseDelSdk() {
+  const local = globalThis.UNITRACK_SDK_LOCAL;
+  if (typeof local === 'string' && /^[\w./-]+$/.test(local)) return new URL(local, import.meta.url).href.replace(/\/$/, '');
+  return FIREBASE_CDN;
+}
+
 export const firebaseConfig = Object.freeze({
   apiKey: 'AIzaSyDL26DMDouEfi56L_J0MSvPSzBh3MTUqns',
   authDomain: 'unitrack-8e9ff.firebaseapp.com',
