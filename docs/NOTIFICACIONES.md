@@ -82,12 +82,12 @@ anticipaciones generales de tareas, evaluaciones y calendario, avisos del calend
 
 | | Web (pestaña) | PWA instalada (Android/escritorio) | Android APK (Capacitor) | Windows EXE (Tauri) |
 |---|---|---|---|---|
-| Avisos con la app abierta | ✅ implementado | ✅ implementado | adaptador preparado | adaptador preparado |
+| Avisos con la app abierta | ✅ implementado | ✅ implementado | ✅ implementado (probado con cápsula simulada) | adaptador preparado |
 | Avisos con la app cerrada | ❌ no fiable sin servidor | ⚠️ solo si el navegador ofrece *Periodic Background Sync* (experimental, Chrome Android con PWA instalada) | ✅ previsto con alarmas locales (`LocalNotifications.schedule`) | ⚠️ solo mientras la app corre (bandeja/inicio automático) |
-| Programar con antelación | ❌ (*Notification Triggers* se abandonó) | ❌ | ✅ | ❌ (el plugin de escritorio no programa; se hace con temporizador interno) |
-| Estado probado | **automatizado con permiso simulado** | **no probado** en dispositivo | **no probado** (solo adaptador con objetos simulados) | **no probado** (solo adaptador con objetos simulados) |
+| Programar con antelación | ❌ (*Notification Triggers* se abandonó) | ❌ | ✅ implementado (14 días, alarmas del sistema) | ❌ (el plugin de escritorio no programa; se hace con temporizador interno) |
+| Estado probado | **automatizado con permiso simulado** | **no probado** en dispositivo | **automatizado con plugin simulado; no probado en emulador ni teléfono** | **no probado** (solo adaptador con objetos simulados) |
 
-> **No se afirma** que las notificaciones funcionen en segundo plano en Android ni en Windows: eso exige empaquetar y probar en un dispositivo real.
+> **No se afirma** que las notificaciones funcionen en segundo plano en Android ni en Windows: eso exige compilar el APK y probarlo en un emulador o teléfono real (pasos en docs/ANDROID.md).
 
 ### Qué haría falta para recibir avisos con la app cerrada en la web (Web Push) — NO implementado
 
@@ -107,17 +107,28 @@ camino recomendado para el segundo plano fiable.
 
 ## 5. Pasos para completar el empaquetado
 
-### Android (Capacitor) — pendiente
-1. `@capacitor/local-notifications` (+ `@capacitor/app` y `@capacitor/browser` para enlaces externos). Sincronizar `webDir`.
-2. Manifiesto: permiso `POST_NOTIFICATIONS` (Android 13+) y, si se quieren horas exactas, `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM`; revisar la política de
-   Google Play para esos permisos. Crear el canal «Recordatorios» (importancia alta) con `createChannel`.
-3. `plataformaCapacitor(LN)` ya implementa: pedir permiso **solo al activar**, `programar(lista)` (cancela lo pendiente y reprograma lo futuro con `allowWhileIdle`),
-   y cancelación por identificador numérico estable (`idNumerico`). Reprogramar al abrir la app, al cambiar datos/preferencias y **tras reiniciar el teléfono**
-   (receptor de arranque del plugin).
-4. Empaquetar `firebase` dentro de la app (hoy se carga desde `www.gstatic.com`), añadir `localhost` a los dominios autorizados de Firebase Auth y
-   sustituir `window.print`, descargas por `<a download>` y `navigator.clipboard` por los plugins de Capacitor.
-5. Probar en un teléfono real: permiso, programación, app cerrada, ahorro de batería, reinicio y cambio de zona horaria.
+### Android (Capacitor) — integrado en código; falta probarlo en un teléfono o emulador
+El proyecto Android ya existe (`android/`, `capacitor.config.json`, `npm run android:sync`) y la guía completa está en **[docs/ANDROID.md](ANDROID.md)**. Lo que hace
+el adaptador `plataformaCapacitor` (`js/notificaciones.js`) con el plugin oficial `@capacitor/local-notifications`:
 
+1. **Permiso**: solo se pide cuando la persona activa las notificaciones y confirma el aviso explicativo (Android 13+: `POST_NOTIFICATIONS`). `programar()` y
+   `mostrar()` nunca lo piden ni abren ajustes por su cuenta. Al volver a la app se vuelve a leer el permiso (si lo cambió en los ajustes de Android).
+2. **Programación**: el gestor calcula los avisos de los **próximos 14 días** (los mismos de la web: recordatorios personalizados con fecha y hora absolutas,
+   clases, asistencia y resumen del horario) y el adaptador deja programado en el plugin exactamente esa lista (máx. 200): cancela lo que sobra y programa lo
+   nuevo o cambiado, sin tocar lo que ya estaba (así cerrar y abrir la app no duplica nada). Identificador numérico estable por aviso (`idNumerico`) con
+   resolución de colisiones. Se reprograma al abrir la app, cada vez que cambian datos o preferencias y al volver a la app.
+3. **Canales** (en Android el sonido pertenece al canal): `unitrack-avisos` (con sonido) y `unitrack-silencio` (sin sonido); el interruptor «Sonido» elige el canal.
+4. **Alarmas inexactas por defecto** (`isExactNotification:false` + `allowWhileIdle`): no hace falta ningún permiso especial y no se abre ninguna pantalla
+   de ajustes. Android puede mover un aviso unos minutos para ahorrar batería. Opcional: el botón **«Activar avisos puntuales»** (pantalla de notificaciones, solo
+   Android) explica y, **solo si la persona acepta**, abre la pantalla de Android «Alarmas y recordatorios»; si la concede, los avisos se reprograman exactos.
+5. **Tras reiniciar el teléfono**: el plugin guarda las alarmas y trae su propio receptor (`RECEIVE_BOOT_COMPLETED`) que las vuelve a armar; los que vencieron
+   con el teléfono apagado salen a los ~15 s de arrancar. *(Comportamiento del plugin leído en su código; no probado aquí.)*
+6. **Tocar una notificación** abre la sección guardada en el aviso (`extra.ruta`, solo rutas `#nombre` válidas), también si la app estaba cerrada.
+7. **Qué NO hace**: no desactiva la optimización de batería ni la pide; no usa `USE_EXACT_ALARM`; no usa servidores ni notificaciones remotas (push).
+   Si el fabricante del teléfono (Xiaomi, Huawei, Oppo, Samsung…) restringe las apps en segundo plano, los avisos pueden no llegar: la app lo explica en la pantalla
+   de permisos, pero no cambia esos ajustes.
+8. **Estado de pruebas**: adaptador y puente verificados con un plugin simulado y con una cápsula Capacitor simulada en Chromium (ver docs/ANDROID.md §Pruebas). **No hay
+   evidencia todavía** de que Android entregue un aviso con la app cerrada, de la recuperación tras reiniciar ni del comportamiento por fabricante.
 ### Windows (Tauri) — pendiente
 1. `@tauri-apps/plugin-notification` y `withGlobalTauri: true` (el adaptador `plataformaTauri(api)` detecta `window.__TAURI__.notification`).
 2. Ventana oculta en bandeja y arranque con el sistema si se quieren avisos con la ventana cerrada (en escritorio no hay programación nativa: corre el
