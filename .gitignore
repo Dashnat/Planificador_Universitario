@@ -9,3 +9,18 @@ tests/firebase/rules/node_modules/
 tests/firebase/rules/package-lock.json
 tests/firebase/rules/firestore.rules.copia
 tests/firebase/rules/firestore-debug.log
+
+# Android (Capacitor): dependencias y carpeta web generada (se reconstruye con npm run android:web)
+/node_modules/
+/www/
+# Resultados de compilar Android y archivos locales del SDK
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/.idea/
+/android/captures/
+*.apk
+*.aab
+*.jks
+*.keystore

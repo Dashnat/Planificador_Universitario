@@ -1,0 +1,29 @@
+{
+  "appId": "com.unitrack.app",
+  "appName": "UniTrack",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#f6f7f9"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "launchAutoHide": true,
+      "backgroundColor": "#1d5fd6",
+      "androidScaleType": "CENTER",
+      "showSpinner": false
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_unitrack",
+      "iconColor": "#1D5FD6"
+    }
+  }
+}

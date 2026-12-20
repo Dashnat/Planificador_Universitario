@@ -1,0 +1,28 @@
+{
+  "name": "unitrack-android",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Empaquetado de UniTrack para Android con Capacitor. La app web (index.html + js/) sigue funcionando sola, sin npm.",
+  "scripts": {
+    "android:web": "node scripts/android/construir-web.mjs",
+    "android:sync": "node scripts/android/construir-web.mjs && npx cap sync android",
+    "android:apk": "node scripts/android/compilar-apk.mjs",
+    "android:abrir": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/local-notifications": "^8.3.2",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "@fontsource/inter": "^5.3.2",
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1"
+  }
+}
