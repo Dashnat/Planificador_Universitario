@@ -1,8 +1,72 @@
 # UniTrack · integración con Firebase (primera etapa)
 
-Estado: **cuentas (registro, inicio y cierre de sesión, recuperación de contraseña) listas y probadas con un Firebase simulado; reglas de Firestore escritas pero NO publicadas; sincronización de datos preparada y probada con una nube simulada, pero desactivada.** Nada de esto se ha probado contra el servicio real de Google (ver §9).
+Estado: **ver §0 (referencia vigente, commit `0230678`).** El resto de este documento es el historial técnico por etapas: sus frases «reglas no publicadas», «solo simulado» o «sincronización desactivada» describen el momento en que se escribieron.
 
 UniTrack sigue funcionando exactamente igual sin cuenta: los datos viven en este dispositivo (`localStorage`), con sus exportaciones JSON y copias de seguridad. La cuenta es opcional.
+
+## 0. Estado actual (referencia vigente)
+
+Corte: rama `feature/firebase-unitrack`, commit `0230678`, revisado el 19 dic 2026. **Esta sección manda sobre cualquier frase anterior.** Las secciones 1–17 conservan el historial técnico (por qué se hizo cada cosa) y pueden decir «reglas no publicadas», «solo simulado» o «sincronización desactivada»: eso describe el momento en que se escribieron y está marcado como histórico donde se corrigió.
+
+### 0.1 Niveles de evidencia
+
+| Nivel | Qué significa | Dónde está la evidencia |
+|---|---|---|
+| **Implementado** | El código existe en el repositorio | `js/unitrack/`, `firestore.rules`, `index.html` |
+| **Simulado** | Pruebas automáticas con un Firebase falso (Node y Chromium) que evalúa las reglas reales con un intérprete propio (no es el motor de Google) | `tests/firebase/node/`, `tests/firebase/test_app_*.py` |
+| **Emulador** | Pruebas automáticas con el SDK real 13.5.1 contra el emulador oficial de Firestore (local, proyectos `demo-…`; no toca `unitrack-8e9ff`) | `tests/firebase/rules/` |
+| **Real (declarado)** | Lo indica el propietario del proyecto. **El repositorio no guarda registros ni capturas de esas pruebas y ninguna prueba automática usa Firebase real**, por eso aquí no se presenta como verificado | ninguna: ver el registro manual de 0.4 |
+| **Pendiente / manual** | Falta hacerlo, o requiere configuración en Firebase Console | 0.4 |
+
+### 0.2 Qué hay y con qué evidencia
+
+| Función | Implementado | Simulado | Emulador | Firebase real |
+|---|---|---|---|---|
+| Registro, inicio y cierre de sesión, recuperación y cambio de contraseña (§2, §13) | Sí | Sí | Parcial: el emulador de reglas no incluye Authentication (la identidad se simula con contextos uid + correo) | Declarado. Entrega y bandeja de spam del correo de recuperación: sin registro |
+| Perfil en Firestore: nombre, carrera, pensum, foto (≤ 120 000 caracteres dentro del perfil; sin Storage) (§13, §15) | Sí | Sí | Sí (reglas y módulos reales) | Declarado, sin registro |
+| Reglas `firestore.rules`: solo la persona dueña, campos cerrados, `rev`/`device` opcionales, bloqueo `accountState` (§5, §15.4, §17.4, §17.9) | Sí | Sí (intérprete) | Sí: 708 pruebas | **Publicadas según el propietario.** El repositorio no puede comprobar qué texto está vigente; ver 0.4 |
+| Sincronización académica beta, Fase 1 (§17) | Sí | Sí | Sí: dos dispositivos con SDK real, revisiones `rev`, conflictos | Sin registro de una prueba con dos dispositivos reales |
+| Eliminación de cuenta con bloqueo global entre dispositivos (§17.8, §17.9) | Sí | Sí | Sí: dos dispositivos con SDK real, escritura en cola rechazada, eliminación simultánea | Sin registro. Exige reglas publicadas con `accountState`; con una versión anterior la eliminación **falla sin borrar nada** («No se pudo bloquear tu cuenta…») |
+| Sincronización automática global (`FLAGS.sincronizacionAutomatica`) | Interruptor presente, en **`false`** | — | — | No se ofrece ni se ejecuta |
+| Firebase Storage, Cloud Functions, plan Blaze | **No se usan** | — | — | — |
+
+### 0.3 Los interruptores de la sincronización
+
+- **`FLAGS.sincronizacionAutomatica`** (`js/unitrack/config.js`) está en `false`. Apaga la sincronización **global/automática** y la vía manual de la Fase 0 (`UniTrackCloud.sincronizacion.habilitada()`). No se cambia sin una decisión aparte.
+- La **beta de la Fase 1** usa su propio interruptor, **por cuenta y por dispositivo**: (a) la cuenta guarda `preferences.sincronizacion = {activa, desde}` en su perfil (la nube lo confirma primero); (b) cada dispositivo guarda en `localStorage` (`planificador-universitario:sync-beta-v1`, `{uid: true}`) si sincroniza esa cuenta aquí. Solo sincroniza si la persona la activa en «Mi cuenta»; si la cuenta dice «apagada», este dispositivo también se apaga; apagarla nunca borra datos.
+- Claves locales relacionadas: `…:sync-origen-v1` (con qué cuenta se vincularon los datos de este dispositivo: otra cuenta no los recibe sin confirmación explícita), `…:sync-rechazo-v1` («No sincronizar aquí»), `…:sync-v1` y `…:dispositivo-v1`.
+
+### 0.4 Configuración manual en Firebase Console y registro de verificación
+
+El código no puede hacer ni comprobar nada de esto:
+
+- [ ] **Reglas publicadas = `firestore.rules` del commit actual.** Hay que publicarlas **de nuevo cada vez que cambie ese archivo** (el último cambio, `accountState`, es del commit `0230678`). Para saber si lo publicado es una versión anterior: Firestore Database → Reglas; el texto debe contener `match /accountState/{uid}` y `function accountOpen`. Si no los tiene, el bloqueo global no existe en el servidor y eliminar la cuenta fallará con aviso (sin borrar nada).
+- [ ] Authentication → Configuración → dominios autorizados: `dashnat.github.io` y `localhost`.
+- [ ] Restricción por referente HTTP de la clave de API web (§6).
+- [ ] Authentication → Plantillas: correo de «restablecer contraseña» en español.
+- [ ] Plan **Spark** (sin Blaze) y Storage/Functions sin activar.
+
+**Registro de verificación manual** (se rellena a mano; hoy no hay ningún registro en el repositorio):
+
+| Prueba contra el proyecto real | Fecha y quién | Resultado |
+|---|---|---|
+| El texto de las reglas publicadas incluye `accountState` | sin registrar | sin registrar |
+| Crear una cuenta de prueba y recibir el correo de recuperación | sin registrar | sin registrar |
+| Iniciar sesión con la misma cuenta en dos dispositivos reales | sin registrar | sin registrar |
+| Activar la sincronización en uno y recuperar la cuenta en el otro | sin registrar | sin registrar |
+| Editar lo mismo en los dos y resolver el conflicto | sin registrar | sin registrar |
+| Eliminar una cuenta **de prueba** con el otro dispositivo abierto | sin registrar | sin registrar |
+
+### 0.5 Pruebas automáticas vigentes
+
+| Suite | Cómo se ejecuta | Resultado (19 dic 2026) |
+|---|---|---|
+| Node (Firebase simulado) | `node --test --test-concurrency=1 tests/firebase/node/test_*.mjs` | 313 pruebas, 313 correctas |
+| Emulador oficial de Firestore (SDK real) | `cd tests/firebase/rules; $env:CI='true'; npm test` (Java 11+, ver su README) | 708 pruebas, 708 correctas (4 archivos) |
+| Navegador + módulos Node empaquetados | `python -m unittest discover -s tests/firebase -t .` (Playwright) | 156 pruebas, todas correctas (incluye la actualización con Service Worker) |
+| Calendario institucional (sin red) | `python -m unittest discover -s tests/calendar -t .` | 267 pruebas, todas correctas |
+
+Las cifras de las secciones 8–17 son las de cada etapa.
 
 ## 1. Qué se agregó (y qué no se tocó)
 
@@ -55,9 +119,11 @@ Cada registro es un «sobre» `{id, schemaVersion, updatedAt (hora del servidor)
 
 La matrícula (`studentId`) es opcional y hoy ninguna pantalla la pide.
 
-## 4. Sincronización (preparada, desactivada)
+## 4. Sincronización — vía manual de la Fase 0 (histórico; la beta vigente está en §17)
 
-`FLAGS.sincronizacionAutomatica` es `false`: nada sincroniza solo, ninguna pantalla lo ofrece y **no se migra ningún dato**. Se puede probar desde la consola del navegador (con sesión iniciada): `await UniTrackCloud.sincronizacion.vistaPrevia({estrategia:'fusionar'})` muestra el plan sin aplicar nada.
+> Esta sección describe el motor y la vía manual de la Fase 0. Hoy los datos sí viajan, pero solo con la beta por cuenta de la Fase 1 (§17), que tiene su propio interruptor. `FLAGS.sincronizacionAutomatica` sigue en `false`.
+
+`FLAGS.sincronizacionAutomatica` es `false`: la vía manual de esta sección no se ofrece en ninguna pantalla y **no migra ningún dato**. Se puede probar desde la consola del navegador (con sesión iniciada): `await UniTrackCloud.sincronizacion.vistaPrevia({estrategia:'fusionar'})` muestra el plan sin aplicar nada.
 
 Reglas del motor (`sync-core.js`, con pruebas):
 
@@ -69,9 +135,9 @@ Reglas del motor (`sync-core.js`, con pruebas):
 6. Un lote que falla deja registrado solo lo confirmado; el resto se reintenta. Un borrado remoto masivo exige confirmación.
 7. Un registro que no se puede guardar en la nube (lista dentro de lista, nombre de campo no válido, más de ~900 KB; Firestore admite 1 MiB por documento) **se aísla**: se informa en `informe.rechazados`, no se da por acordado (se reintenta y se vuelve a informar), no se borra nada local y el resto se sincroniza con normalidad.
 
-## 5. Reglas de seguridad (`firestore.rules`) — NO publicadas
+## 5. Reglas de seguridad (`firestore.rules`)
 
-Hoy el proyecto está en modo producción con reglas que **niegan todo**: las cuentas funcionan (Authentication no depende de Firestore) pero el perfil y los datos **no se pueden guardar en la nube** hasta que publiques las reglas. UniTrack lo tolera: la sesión queda activa con el perfil «pendiente» y un aviso.
+> Histórico: cuando se escribió esta sección el proyecto tenía reglas que **negaban todo** y las del repositorio no estaban publicadas. El propietario indica que ya están publicadas (§0); el texto vigente es `firestore.rules`, que desde entonces añadió la foto (§15.4), `rev`/`device` (§17.4) y el bloqueo `accountState` (§17.9). Si Firestore negara una operación, UniTrack lo tolera: la sesión queda activa con el perfil «pendiente» y un aviso.
 
 Qué dicen:
 - Cada persona lee y escribe **solo** `users/{su uid}/…`. Nadie lista ni lee los datos de otra persona; `users` no se puede listar.
@@ -86,13 +152,13 @@ Qué dicen:
 3. Si todo coincide, **Publicar**. (Alternativa avanzada: `tests/firebase/rules/README.md`, emulador con Java 11+.)
 
 **Limitaciones conocidas de las reglas** (no son defectos de seguridad, pero conviene saberlas):
-- No hay control de concurrencia: si dos dispositivos editan el mismo registro, gana la última escritura que llegue al servidor (la fusión de tres vías del cliente reduce el riesgo, no lo elimina).
+- (Histórico) No había control de concurrencia. Desde la Fase 1 el campo `rev` («comparar y cambiar») lo ofrece, pero es **opcional** en las reglas (lo envía siempre el motor v2; el servidor no lo exige): un cliente que lo omita se salta el control (§17.9, hallazgo 9).
 - Las reglas no limitan cuántos documentos ni cuánto pesan (más allá del 1 MiB por documento de Firestore): un usuario con sesión puede gastar su propio espacio y la cuota diaria del proyecto (Spark: 20 000 escrituras/día). Si hiciera falta, se resuelve con App Check o cuotas, no con estas reglas.
 - `users/{uid}` solo se puede crear con `createdAt == request.time`: si dos dispositivos crean el perfil a la vez, el segundo se toma como un reemplazo y se rechaza; el cliente lo resuelve releyendo el perfil ya existente.
 
 ## 6. Qué debes configurar a mano en Firebase (no lo hace el código)
 
-- [ ] **Publicar las reglas** de `firestore.rules` (§5) cuando las hayas probado.
+- [ ] **Publicar las reglas** de `firestore.rules`: el propietario indica que ya están publicadas. Hay que **volver a publicarlas cada vez que cambie el archivo** (el último cambio, `accountState`, es de `0230678`); §0.4 explica cómo saber qué versión hay.
 - [ ] **Authentication → Configuración → Dominios autorizados:** agrega `dashnat.github.io` (el sitio de GitHub Pages) y deja `localhost`. Sin esto el inicio de sesión falla en el sitio publicado con *auth/unauthorized-domain*.
 - [ ] **Restringir la clave de API web** (Google Cloud Console → APIs y servicios → Credenciales): restricción por **referente HTTP** a `https://dashnat.github.io/*` (y `http://localhost:*` para desarrollo) y limitada a las APIs de Identity Toolkit/Firestore. La `apiKey` de una app web no es un secreto, pero conviene restringirla.
 - [ ] **Authentication → Plantillas:** revisa el correo de «restablecer contraseña» (idioma español, remitente).
@@ -108,6 +174,8 @@ Qué dicen:
 
 ## 8. Pruebas
 
+> Tabla de la primera etapa; la tabla vigente con cifras está en §0.5 y las pruebas de cada fase en §13–§17.
+
 | Archivo | Qué prueba | Corre en la suite |
 |---|---|---|
 | `tests/firebase/test_modulos_node.py` → `node/test_puros.mjs`, `node/test_servicios.mjs` | validadores, errores, modelo de datos, motor de sincronización, SDK (una instancia), autenticación, Firestore, sesión, sincronización entre dos dispositivos, rutas dentro de `users/<uid>` — con Firebase **simulado** | sí (necesita Node 18+) |
@@ -116,19 +184,19 @@ Qué dicen:
 | `node/test_contrato.mjs` | lo que UniTrack realmente escribe (perfil, sobres, borrados lógicos, dos dispositivos) pasa por las reglas reales sin ningún rechazo; registros imposibles de guardar se aíslan; límite de tamaño; carrera al crear el perfil | sí |
 | `tests/firebase/test_app_cuenta.py` | la app real por HTTP local con el SDK simulado (que ahora aplica las reglas reales): pantallas, registro/entrada/salida, persistencia al recargar, validaciones, modo sin servicio, protección sin sesión, aislamiento entre cuentas, sincronizar entre dos dispositivos, exportar sin datos de cuenta, claves de `localStorage`, sin errores de JS | sí (necesita Playwright) |
 | `tests/firebase/test_reglas_estaticas.py` | texto de `firestore.rules`, compatibilidad con Spark (solo `firebase-app`, `firebase-auth` y `firebase-firestore`; sin Functions, Storage ni despliegue), coherencia de versiones del emulador | sí |
-| `tests/firebase/rules/firestore.rules.test.mjs` y `contrato.emulador.test.mjs` | los mismos casos (`casos.mjs`) y los módulos reales de UniTrack con el SDK real en el **emulador oficial** de Firestore | **no** (opt-in: necesita Java 11+ y `npm install`; ver su README). Última corrida: **409 de 409 correctas** con Java 21 |
+| `tests/firebase/rules/*.test.mjs` (`firestore.rules`, `contrato`, `sync`, `eliminacion`) | los mismos casos (`casos.mjs`) y los módulos reales de UniTrack con el SDK real en el **emulador oficial** de Firestore | **no** (opt-in: necesita Java 11+ y `npm install`; ver su README). En la segunda auditoría fueron 409; la cifra actual está en §0.5 |
 
-**Qué significa «intérprete» y qué no:** el intérprete lo escribimos nosotros para poder ejecutar de verdad el texto de `firestore.rules` aunque el equipo solo tenga Java 8. Cubre el subconjunto del lenguaje que usan las reglas (`match` anidados y comodines, funciones, `keys().hasOnly/hasAll`, `in`, `is`, `size`, `lower`, `matches`, `request.time`, `request.auth.token`, errores que deniegan). **No es el motor de Google** y no sustituye al Simulador de reglas de Firebase Console; en la corrida del emulador oficial coincidió con él en todos los casos. Las reglas **sí se ejecutaron en el emulador oficial** (local, proyecto `demo-unitrack`), pero nada se ha probado contra Firebase real.
+**Qué significa «intérprete» y qué no:** el intérprete lo escribimos nosotros para poder ejecutar de verdad el texto de `firestore.rules` aunque el equipo solo tenga Java 8. Cubre el subconjunto del lenguaje que usan las reglas (`match` anidados y comodines, funciones, `keys().hasOnly/hasAll`, `in`, `is`, `size`, `lower`, `matches`, `request.time`, `request.auth.token`, errores que deniegan). **No es el motor de Google** y no sustituye al Simulador de reglas de Firebase Console; en la corrida del emulador oficial coincidió con él en todos los casos. Las reglas **sí se ejecutaron en el emulador oficial** (local, proyecto `demo-unitrack`); ninguna prueba automática del repositorio usa Firebase real.
 
-## 9. Lo que NO se ha podido probar
+## 9. Lo que no tiene evidencia en el repositorio
 
-Todo lo que requiere el servicio real: crear una cuenta real, que llegue el correo de recuperación, el dominio autorizado, las reglas publicadas respondiendo de verdad, la latencia/cuotas de Firestore y la restricción de la clave. El emulador local no equivale al servicio real (cuotas, latencia, Authentication y claims reales). Hasta hacer esas pruebas manuales (§6) no se debe afirmar que la integración funciona en producción.
+Crear una cuenta real, que llegue el correo de recuperación, el dominio autorizado, las reglas publicadas respondiendo de verdad, la latencia/cuotas de Firestore y la restricción de la clave son comprobaciones **manuales** contra el servicio real. El propietario indica que la integración se ha usado contra el proyecto real, pero el repositorio **no conserva registros** de esas pruebas y las automáticas no las cubren (el emulador local no equivale al servicio: cuotas, latencia, Authentication y claims reales). Hasta anotar esas verificaciones en el registro de §0.4 no se debe afirmar por escrito que la integración está verificada en producción.
 
 ## 10. Siguientes pasos sugeridos
 
-1. Publicar reglas, autorizar el dominio y probar el flujo con una cuenta real.
+1. (Hecho según el propietario; sin registro) Publicar reglas, autorizar el dominio y probar el flujo con una cuenta real: anotar la verificación en §0.4.
 2. ~~Ejecutar las pruebas del emulador~~ (hecho, §12).
-3. Ofrecer la sincronización en pantalla (vista previa + elección de estrategia + informe de conflictos), activando `FLAGS.sincronizacionAutomatica` solo cuando lo anterior esté probado.
+3. ~~Ofrecer la sincronización en pantalla~~ (hecho como beta por cuenta, §17). Activar `FLAGS.sincronizacionAutomatica` sigue sin decidirse.
 4. Publicar datos institucionales (`institutionalCalendar`, pensums) desde fuera de la app.
 
 ## 11. Segunda auditoría (reglas ↔ datos reales)
@@ -161,7 +229,7 @@ Entorno: Temurin 21.0.13, Node 22.23.5, `firebase-tools` 15.40.0 (emulador de Fi
 
 ## 13. Rediseño del sistema de cuentas («Mi cuenta»)
 
-Objetivo: que el estudiante tenga **un solo perfil** (nombre, universidad, carrera, pensum) y **una sola cuenta opcional**, sin tarjetas duplicadas ni listas de carreras repetidas. Las reglas de Firestore **no cambiaron** (409/409 con el emulador oficial); la sincronización sigue **desactivada** (`FLAGS.sincronizacionAutomatica=false`) y no se usa Storage, Cloud Functions ni servicios de pago.
+Objetivo: que el estudiante tenga **un solo perfil** (nombre, universidad, carrera, pensum) y **una sola cuenta opcional**, sin tarjetas duplicadas ni listas de carreras repetidas. Las reglas de Firestore **no cambiaron** (409/409 con el emulador oficial); la sincronización de datos seguía **desactivada en esa etapa** (la beta llegó en §17; `FLAGS.sincronizacionAutomatica` sigue en `false`) y no se usa Storage, Cloud Functions ni servicios de pago.
 
 ### 13.1 Arquitectura
 
@@ -224,8 +292,8 @@ Los usuarios antiguos con datos no ven la bienvenida (el asistente solo aparece 
 
 - **Cambio de correo no implementado:** el correo se muestra solo de lectura. Hacerlo bien exige `verifyBeforeUpdateEmail` (correo de verificación) y no se puede probar sin Firebase real.
 - **Foto de perfil solo local** (no hay Firebase Storage): no viaja con la cuenta ni a otros dispositivos.
-- **Eliminar cuenta con las reglas aún sin publicar:** mientras `firestore.rules` no esté publicada, Firestore deniega todo; el borrado de datos de la nube falla y, por diseño, la cuenta no se elimina (se informa). Tras publicar las reglas, el borrado es posible porque el dueño puede borrar sus 8 colecciones y `users/{uid}`.
-- Nada de esto se probó contra Firebase real (Authentication, envío de correos, límites del plan Spark): solo contra el SDK falso y el emulador de reglas.
+- **Eliminar cuenta si Firestore no admite la operación** (reglas que niegan o son antiguas, sin conexión): el borrado de datos de la nube falla y, por diseño, la cuenta no se elimina (se informa). Con las reglas vigentes el dueño puede borrar sus 8 colecciones y `users/{uid}`; desde `0230678` además hace falta que estén publicadas las reglas con `accountState` (§17.9).
+- En esta etapa solo se probó con el SDK falso y el emulador de reglas; la verificación real que declara el propietario no tiene registro (§0).
 - El nombre local y el de la cuenta pueden diferir si se editan en dispositivos distintos; no hay sincronización automática (la elección se hace desde Mi cuenta).
 
 ## 14. Segunda fase: avance por carrera, selector único y pensums de solo consulta
@@ -263,7 +331,7 @@ No se inventaron campos: son exactamente los que ya tenía el pensum personal. L
 4. antes de persistir, el arranque guarda una copia de seguridad con los datos tal como estaban («Antes de crear el historial de avance por carrera»);
 5. **reversible:** Mi cuenta → Avance guardado → «Deshacer la migración inicial» elimina solo las entradas creadas por la migración que nadie volvió a guardar; los datos originales nunca se modificaron y la migración revertida no se vuelve a hacer sola.
 
-Funciona igual sin cuenta Firebase y con ella; no se sube nada y la sincronización automática sigue desactivada. Importar/sincronizar con «reemplazar» fusiona `progreso` (`progMerge`) en vez de descartar el local; la exportación JSON incluye `progreso` y `progresoMig`.
+Funciona igual sin cuenta Firebase y con ella; en esa etapa no se subía nada (la beta de §17 es posterior y opcional) y la sincronización automática global sigue desactivada. Importar/sincronizar con «reemplazar» fusiona `progreso` (`progMerge`) en vez de descartar el local; la exportación JSON incluye `progreso` y `progresoMig`.
 
 ### 14.3 Otros cambios
 
@@ -284,7 +352,7 @@ Funciona igual sin cuenta Firebase y con ella; no se sube nada y la sincronizaci
 - Cada carrera de la biblioteca tiene hoy **una sola** versión de pensum; el soporte de varias versiones por carrera está probado inyectando una segunda en la prueba, pero la biblioteca real aún no las trae.
 - El avance por carrera es **local a cada dispositivo** (como el resto de los datos, mientras no haya sincronización automática).
 - Los pensums siguen **sin verificar** (extraídos de PDF): el checklist previo al lanzamiento está pendiente y no se corrigió ningún dato de materias, créditos o períodos.
-- Nada se probó contra Firebase real.
+- (Histórico) En esta etapa nada se probó contra Firebase real; ver §0.
 
 ### 14.6 Ajustes de uso posteriores
 
@@ -294,12 +362,12 @@ Funciona igual sin cuenta Firebase y con ella; no se sube nada y la sincronizaci
 
 ## 15. Perfil sincronizado entre dispositivos (nombre y foto)
 
-> Estado: implementado en el repositorio y probado **solo** con el Firebase falso y el emulador de reglas. Las reglas modificadas **NO están publicadas** y nada se probó contra Firebase real. No se usa Firebase Storage, ni el plan Blaze, ni Cloud Functions.
+> Estado (histórico, al cerrar esta etapa): implementado y probado con el Firebase falso y el emulador de reglas; las reglas modificadas aún no estaban publicadas. Hoy: ver §0 (el propietario indica que están publicadas; sin registro de verificación). No se usa Firebase Storage, ni el plan Blaze, ni Cloud Functions.
 
 ### 15.1 Qué se sincroniza (y qué no)
 
 - **Sí:** el **nombre** y la **foto de perfil** de quien tiene cuenta. Viven en el documento `users/{uid}` (campos `displayName` y `photo`).
-- **No:** materias, horarios, notas, asistencia, tareas, avance académico ni pensums. La sincronización de datos académicos **no se tocó** (sigue desactivada: `FLAGS.sincronizacionAutomatica = false`).
+- **No:** materias, horarios, notas, asistencia, tareas, avance académico ni pensums. La sincronización de datos académicos **no se tocó en esta etapa** (la beta de §17 es posterior; `FLAGS.sincronizacionAutomatica` sigue en `false`).
 - Quien **no** tiene cuenta no cambia nada: su nombre y su foto siguen en este dispositivo (`planificador-universitario:v2` y `:foto-v1`).
 
 ### 15.2 Arquitectura
@@ -330,7 +398,7 @@ La foto va **dentro del perfil**: `users/{uid}.photo = { data, type, w, h }` (`d
 - Costo: la foto (≤ 120 000 caracteres base64, unos 90 KB) viaja en **cada lectura del perfil**. Con una escucha por sesión, una lectura inicial más una por cambio, el uso es mínimo para el plan gratuito.
 - Si algún día la foto pesara demasiado o hubiera muchos usuarios, la alternativa sería Storage (requiere Blaze): no se activa sin tu decisión.
 
-### 15.4 Reglas (`firestore.rules`) — modificadas, NO publicadas
+### 15.4 Reglas (`firestore.rules`) — cambio de esta etapa (histórico: entonces sin publicar)
 
 El único cambio respecto a la versión anterior: se admite el campo opcional `photo` en el perfil, con esta validación (`photoValid`):
 
@@ -343,7 +411,7 @@ Seguridad que se mantiene: solo la persona dueña (`uid` de la sesión validada)
 
 Límite conocido: las reglas verifican tamaño, tipo y medidas, pero **no** que `data` sea base64 válido; eso lo comprueba el cliente (`validarFoto`) y al mostrarla solo se usa si tiene la forma exacta esperada (nada de lo que llegue de la nube se inserta tal cual en la página).
 
-**Antes de publicar las reglas** (decisión tuya, no se hizo): pega `firestore.rules` en Firebase Console → Firestore → Reglas → *Simulador de reglas* y prueba, como la persona dueña, una escritura de `photo` válida y una de 120 001 caracteres; o ejecuta el emulador (`tests/firebase/rules`, ver su README). Hasta que las publiques, contra el proyecto real la foto en la nube fallará con «permiso denegado» y la app seguirá usando la foto local.
+**Antes de publicar cada cambio de reglas** (decisión del propietario): pega `firestore.rules` en Firebase Console → Firestore → Reglas → *Simulador de reglas* y prueba, como la persona dueña, una escritura de `photo` válida y una de 120 001 caracteres; o ejecuta el emulador (`tests/firebase/rules`, ver su README). Si el proyecto real tuviera publicada una versión anterior a este cambio, la foto en la nube fallaría con «permiso denegado» y la app seguiría usando la foto local.
 
 ### 15.5 Pruebas
 
@@ -355,8 +423,8 @@ Límite conocido: las reglas verifican tamaño, tipo y medidas, pero **no** que 
 
 ### 15.6 Riesgos y pendientes
 
-- **Nada probado contra Firebase real.** Todo se verificó con el SDK falso y el emulador.
-- Las reglas nuevas están solo en el repositorio; hasta publicarlas, la foto de la cuenta no funcionará en el proyecto real.
+- (Histórico) En esta etapa todo se verificó con el SDK falso y el emulador; el estado real está en §0.
+- La foto de la cuenta solo funciona si las reglas publicadas incluyen `photo` (§15.4).
 - `preferences` sigue sin tope de tamaño en las reglas (preexistente); el tope total de 1 MiB por documento de Firestore sigue siendo el límite duro.
 - Conflictos: gana el último cambio que llega a Firestore (no hay fusión campo a campo entre dos dispositivos que editan a la vez).
 - La compresión depende del navegador (WebP vía canvas); si no hay WebP se usa JPEG.
@@ -391,21 +459,21 @@ En «Mi cuenta» (con sesión), entre «Información académica» y «Seguridad�
 - La fuente central es la cuenta: en la primera vinculación, si lo local y la nube difieren y no hay base, **la nube gana en las colecciones automáticas** (ajustes) y se **pregunta** en las que no deben perder datos; un dispositivo vacío nunca pisa la nube con valores por defecto.
 - El historial académico es permanente: cada `carrera|pensum` tiene su registro; cambiar de carrera nunca borra otro; `pensumHist` es inmutable.
 - `aplicarEstado` de la app ya une `pensumHist` y `progreso` con lo local (nunca los pierde): se mantiene.
-- Reglas (NO publicadas, sin cambios en esta fase): en la Fase 2 hará falta el campo `rev` («comparar y cambiar») y restringir ids por colección; se probará en el emulador y las publicas tú.
+- Reglas (sin cambios en esta fase): el campo `rev` («comparar y cambiar», opcional) y los ids por colección llegaron en la Fase 1 (§17.4).
 - Limitaciones conocidas: la hora del dispositivo solo desempata colecciones automáticas (nunca notas/asistencia/avance); `study.log` se reordena por mes al aplicarse; la hora del servidor y las escuchas incrementales llegan con la nube real (Fase 2).
 
 ### 16.4 Pruebas
 
 - Node (sin red): `test_fase0_modelo.mjs` (11), `test_fase0_fusion.mjs` (19), `test_fase0_motor.mjs` (26: escenarios + **10 semillas de convergencia** con 3 dispositivos, desconexiones y decisiones; `FUZZ_N=300` ejecuta 300 más), `test_fase0_infra.mjs` (14).
 - Navegador (app real + Firebase falso): `test_app_sync_fase0.py` (13; **sustituido en la Fase 1** por `test_app_sync_fase1.py`, que conserva posición de la tarjeta, apagada sin rastro, otra cuenta no hereda, móvil y Service Worker, y cambia lo demás porque ahora sí se sincroniza): posición de la tarjeta, oculta sin cuenta, actualización con Service Worker, apagada sin rastro, activar no envía nada, cola derivada y persistente, desactivar limpia, cerrar sesión, otra cuenta no hereda, sin IndexedDB, móvil.
-- `sw.js`: `plan-v56` (Fase 1: `plan-v57`; módulos nuevos en la lista; los módulos `js/…` se piden «red primero»: antes, con «copia primero», la primera recarga tras una actualización seguía usando el módulo viejo y la tarjeta tardaba una recarga más en verse. Prueba: `ActualizacionConServiceWorker`).
+- `sw.js`: `plan-v56` (Fase 1: `plan-v57`; módulos nuevos en la lista; los módulos `js/…` se piden «red primero»: antes, con «copia primero», la primera recarga tras una actualización seguía usando el módulo viejo y la tarjeta tardaba una recarga más en verse. Prueba: `ActualizacionConServiceWorker`). Versión actual: `plan-v58` (subida en la estabilización de diciembre porque los módulos cambiaron desde `plan-v57`: así los clientes reinstalan el conjunto completo de una vez).
 - Si una actualización no se ve: recarga la página **dos veces** (la primera instala el Service Worker nuevo) o, en DevTools → Application → Service Workers, marca «Update on reload» / «Unregister».
 
 ---
 
 ## 17. Sincronización de datos — Fase 1 (recuperar la cuenta en otro dispositivo; beta por cuenta)
 
-Primera fase en la que los datos **sí** viajan a la cuenta, y solo si la persona activa «Sincronización de datos · beta» en Mi cuenta (apagada por defecto, por cuenta). `FLAGS.sincronizacionAutomatica` (el interruptor global) **sigue en `false`**. Sin cuenta, sin activarla o sin conexión, la app se comporta como antes. **Las reglas de Firestore NO están publicadas** (ver 17.6): contra el Firebase real, hoy la nube negaría todo y la tarjeta mostraría un aviso amable sin tocar los datos locales.
+Primera fase en la que los datos **sí** viajan a la cuenta, y solo si la persona activa «Sincronización de datos · beta» en Mi cuenta (apagada por defecto, por cuenta). `FLAGS.sincronizacionAutomatica` (el interruptor global) **sigue en `false`**. Sin cuenta, sin activarla o sin conexión, la app se comporta como antes. Si Firestore no admite una operación (por ejemplo, reglas antiguas) la tarjeta muestra un aviso amable sin tocar los datos locales. Los interruptores y su relación: §0.3.
 
 ### 17.1 Qué se sincroniza y cómo se recupera
 
@@ -440,7 +508,7 @@ Puente (`window.UniTrackBridge`, `index.html`): `leerEstadoSync`, `aplicarSync` 
 - Aislamiento por uid: ruta de Firestore, sombra, interruptor beta y copia de control; probado que dos cuentas nunca se mezclan.
 - Compatibilidad: no cambia ninguna clave de localStorage existente; claves nuevas solo con cuenta y sincronización: `…:dispositivo-v1`, `…:sync-beta-v1` (Fase 0) y `…:sync-rechazo-v1`. Documentos de Firestore anteriores (sin `rev`) se leen como revisión 0.
 
-### 17.4 Reglas (`firestore.rules`) — modificadas, **NO publicadas**
+### 17.4 Reglas (`firestore.rules`) — cambio de la Fase 1 (histórico: entonces sin publicar)
 
 El sobre admite dos campos opcionales: `rev` (entero ≥ 1) y `device` (texto 1–40). Crear: `rev` ausente o `1`. Actualizar: `rev == rev anterior + 1` (si el documento anterior no tenía, `1`). Eso hace que dos dispositivos no puedan pisarse: el que escribe con una revisión vieja recibe `permission-denied`, relee y fusiona. Los sobres sin `rev` (la sincronización manual antigua) siguen siendo válidos.
 
@@ -450,12 +518,12 @@ El sobre admite dos campos opcionales: `rev` (entero ≥ 1) y `device` (texto 1�
 |---|---|---|
 | **Simulado** (Node, SDK de Firestore falso que ejecuta las reglas reales con un intérprete propio) | nube con revisiones, recuperación sin repetir el asistente, Arquitectura→Medicina→Arquitectura, conflictos y elección, desconexión, dos cuentas, textos, interruptor; activar y apagar con red caída, permisos denegados y reintentos (sesión y sincronizador reales) | `tests/firebase/node/test_fase1_nube.mjs` (18), `test_fase1_modelo_texto.mjs` (8), `test_fase1_interruptor.mjs` (19), `test_fase1_escrituras_tardias.mjs` (15), `test_fase1_protecciones_interruptor.mjs` (28); reglas: casos nuevos de `rev`/`device` en `tests/firebase/rules/casos.mjs` + 3 mutaciones nuevas en `test_reglas_ejecutadas.mjs` |
 | **Simulado** (app real en Chromium + Firebase falso, dos «dispositivos») | recuperar en un dispositivo nuevo con «Recuperando tu información...» y sin asistente, cuenta conocida al abrir, historial por carrera entre dispositivos, ventana de decisiones (nube / este dispositivo / decidir después), unir un dispositivo con datos, sin conexión, fallos de la nube, permisos denegados, cuentas distintas, móvil, actualización con Service Worker | `tests/firebase/test_app_sync_fase1.py` |
-| **Emulador oficial de Firestore** (SDK real 13.5.1, reglas reales) | `rev` como «comparar y cambiar», doc anterior sin `rev`, lectura incremental con hora del servidor, dos dispositivos con conflicto, escucha en vivo real, aislamiento entre cuentas, 128 casos nuevos de reglas | `tests/firebase/rules/sync.emulador.test.mjs` (11, incl. la transacción del interruptor y la red caída) + `casos.mjs` vía `firestore.rules.test.mjs`; `cd tests/firebase/rules; npm test` → 583 |
-| **Firebase real** | **Nada se probó contra Firebase real**: ni Authentication, ni las reglas publicadas, ni la red real. | — |
+| **Emulador oficial de Firestore** (SDK real 13.5.1, reglas reales) | `rev` como «comparar y cambiar», doc anterior sin `rev`, lectura incremental con hora del servidor, dos dispositivos con conflicto, escucha en vivo real, aislamiento entre cuentas, 128 casos nuevos de reglas | `tests/firebase/rules/sync.emulador.test.mjs` (11, incl. la transacción del interruptor y la red caída) + `casos.mjs` vía `firestore.rules.test.mjs`; `cd tests/firebase/rules; npm test` → 583 en esa etapa (cifra actual en §0.5) |
+| **Firebase real** | Ninguna prueba automática del repositorio lo usa. El propietario indica que el proyecto real está en uso y con las reglas publicadas, pero no hay registro de una prueba con dos dispositivos reales (§0.4). | — |
 
 ### 17.6 Pendiente / límites conocidos
 
-- Hay que publicar las reglas revisadas (tú, en Firebase Console) y probar con dos dispositivos reales antes de ofrecer la beta.
+- Publicar las reglas revisadas (declarado como hecho) y **probar con dos dispositivos reales** (sin registro todavía: §0.4) antes de ofrecer la beta a más personas.
 - Cada registro se sube con una escritura propia (secuencial): suficiente para el volumen de un estudiante; se puede pasar a lotes después.
 - La hora del dispositivo solo desempata colecciones automáticas (ajustes, tareas); nunca notas, asistencia o avance.
 - El interruptor de la cuenta vive en `preferences.sincronizacion` del perfil (no hay un documento aparte).
@@ -541,7 +609,7 @@ Reproducir las mutaciones: se edita el archivo de `js/unitrack/` quitando solo e
 
 ### 17.9 Auditoría de cuentas y bloqueo global de la eliminación (`accountState/{uid}`)
 
-**Alcance.** Auditoría de autenticación, sincronización, persistencia, aislamiento entre cuentas y eliminación, con las correcciones aplicadas en la misma intervención. Todo vive en la rama `feature/firebase-unitrack`, **sin commit, sin publicar reglas, sin Storage/Functions/Blaze** y sin tocar datos reales. **Nada se probó contra Firebase real**: solo el Firebase simulado y el emulador oficial.
+**Alcance.** Auditoría de autenticación, sincronización, persistencia, aislamiento entre cuentas y eliminación, con las correcciones aplicadas en la misma intervención. Todo quedó en la rama `feature/firebase-unitrack` (commit `0230678`); la intervención no publicó reglas, no usó Storage/Functions/Blaze y no tocó datos reales. **Las pruebas de esta sección son simuladas o de emulador; ninguna usó Firebase real.**
 
 #### Hallazgos y estado
 
@@ -595,4 +663,5 @@ El Firebase falso ganó: `exists()` en el intérprete de reglas, transacciones o
 - Cancelar desde el dispositivo B mientras A **sigue borrando** puede dejar un perfil recreado o datos parciales: se reparan con «reparar/volver a subir».
 - Cada escritura cuesta **+1 lectura de reglas** (`exists`).
 - Los datos locales de un dispositivo compartido siguen siendo del dispositivo: lo cubre el aviso de «otra cuenta» (hallazgo 4), no aislamiento por cuenta.
-- Las reglas **siguen sin publicarse**: hasta que se publiquen (por ti, en Firebase Console) nada de esto protege en producción.
+- La marca de origen (…:sync-origen-v1) se crea al vincular una cuenta con esta versión: un dispositivo que ya había mezclado cuentas antes no la tiene y esa guarda no puede reconstruir el pasado.
+- **Depende de las reglas publicadas:** el bloqueo solo protege en producción si las reglas publicadas en Firebase Console incluyen `accountState` y `accountOpen` (§0.4). La intervención no publicó nada; el propietario indica que las reglas están publicadas, pero el repositorio no puede comprobar qué versión.

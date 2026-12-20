@@ -38,7 +38,7 @@ const AUTH = {
 };
 
 const FIRESTORE = {
-  'permission-denied': 'No tienes permiso para guardar o leer esto en la nube (puede que las reglas de seguridad aún no estén activadas).',
+  'permission-denied': 'No tienes permiso para guardar o leer esto en la nube. Puede ser que tu sesión haya vencido (cierra sesión y vuelve a entrar), que esta cuenta se esté eliminando desde otro dispositivo o que las reglas de seguridad del servicio no admitan esta operación.',
   'unauthenticated': 'Tu sesión no es válida. Inicia sesión de nuevo.',
   'unavailable': 'No hay conexión con la nube en este momento. Tus datos siguen guardados en este dispositivo.',
   'deadline-exceeded': 'La nube tardó demasiado en responder. Tus datos siguen guardados en este dispositivo.',

@@ -1,7 +1,8 @@
 /* UniTrack · orquestación de la sincronización (une el motor puro, Firestore y el estado de la app).
  *
- * ESTADO: preparada y probada con una nube simulada, pero NO se ejecuta sola ni se ofrece todavía en la pantalla (FLAGS.sincronizacionAutomatica
- * es false y las reglas de Firestore aún no están publicadas). No se migra ningún dato de nadie hasta que se decida.
+ * ESTADO: vía MANUAL de la Fase 0 (vista previa desde la consola). NO se ejecuta sola ni se ofrece en la pantalla (FLAGS.sincronizacionAutomatica
+ * es false). La sincronización que sí se ofrece es la beta por cuenta de la Fase 1 (sincronizador.js + motor.js), con su propio interruptor.
+ * No se migra ningún dato de nadie sin que la persona lo active.
  *
  * Orden de seguridad de cada sincronización:
  *   1. Se LEE toda la nube. Si algo falla (sin conexión, sin permiso…) se termina aquí: no se tocó nada, ni local ni remoto.

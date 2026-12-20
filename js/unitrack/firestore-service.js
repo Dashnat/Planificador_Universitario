@@ -131,7 +131,7 @@ export async function crearPerfil(fb, usuario, semilla) {
   return perfil;
 }
 
-/* Lee el perfil y lo crea si no existe. Si la nube lo rechaza (reglas aún sin publicar, sin conexión…) NO falla la sesión:
+/* Lee el perfil y lo crea si no existe. Si la nube lo rechaza (permisos, sin conexión…) NO falla la sesión:
  * devuelve {pendiente:true, error} y la cuenta sigue funcionando; se reintenta en el próximo inicio. */
 export async function asegurarPerfil(fb, usuario, semilla) {
   try {
@@ -273,7 +273,7 @@ async function transaccionEstado(fb, uid, cuerpo) {
   if (typeof F.runTransaction !== 'function') throw new CloudError('sin-servicio', 'La cuenta no está disponible en este momento.');
   // Dos dispositivos pueden cambiar el estado a la vez. El servidor comprueba las REGLAS antes que la contención: quien llega segundo, con una lectura ya vieja,
   // recibe permission-denied (no «abortada», que el SDK reintenta solo). Por eso un permission-denied se reintenta desde cero (la lectura nueva ve lo que
-  // hizo el otro y decide bien: sumarse, o ya está hecho). Un rechazo de verdad (otra cuenta, reglas sin publicar) se repite igual y termina en el error.
+  // hizo el otro y decide bien: sumarse, o ya está hecho). Un rechazo de verdad (otra cuenta, reglas que no lo admiten) se repite igual y termina en el error.
   let ultimo;
   for (let intento = 0; intento < 3; intento++) {
     try { return await F.runTransaction(fb.db, async tx => { const s = await tx.get(refEstado(fb, id)); return cuerpo(tx, s.exists() ? s.data() : null, refEstado(fb, id), F); }); }

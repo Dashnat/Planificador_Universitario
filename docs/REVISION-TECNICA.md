@@ -1,5 +1,7 @@
 # Revisión técnica integral de UniTrack (16 dic 2026)
 
+> Nota del 19 dic 2026: este informe describe el estado del 16 dic. Desde entonces los PR n.º 1 y n.º 2 se fusionaron en `main` y la rama `calendario-publicado` sigue sin existir; el estado vigente está en «Estado actual» de `docs/CALENDARIO-FUENTE-CENTRAL.md`.
+
 Rama: `feature/fuente-central-calendario`. Alcance: comparar la versión HTML de referencia con el repositorio, verificar la conexión con el calendario institucional y el sistema de publicación, revisar interfaz y funciones, corregir lo justificado y probarlo.
 
 ## 1. Comparación con el HTML de referencia
@@ -30,7 +32,7 @@ Lo que sí faltaba en **ambas** versiones: la identidad UniTrack (el título, la
 
 ## 3. Sistema de publicación centralizada
 
-Revisado en la etapa anterior y sin cambios en esta (ver `docs/CALENDARIO-FUENTE-CENTRAL.md`): `publication.py`, `snapshot.py`, `run.py`, `gitpub.py`, el flujo y `requirements.txt`. Siguen aplicándose: fuente exclusiva, solo Santo Domingo, eventos `pending` con `affectsClasses: false`, indicador verde como procedencia, exclusión de POMA/PACE si falla, conservación de la última versión válida, sin cambios no hay generación nueva, restauración como generación nueva, sin evasión de Cloudflare, permisos mínimos. **El flujo no se ha ejecutado nunca en GitHub**: no se puede afirmar que funcione automáticamente hasta completar la activación de la §9.7 de ese documento.
+Revisado en la etapa anterior y sin cambios en esta (ver `docs/CALENDARIO-FUENTE-CENTRAL.md`): `publication.py`, `snapshot.py`, `run.py`, `gitpub.py`, el flujo y `requirements.txt`. Siguen aplicándose: fuente exclusiva, solo Santo Domingo, eventos `pending` con `affectsClasses: false`, indicador verde como procedencia, exclusión de POMA/PACE si falla, conservación de la última versión válida, sin cambios no hay generación nueva, restauración como generación nueva, sin evasión de Cloudflare, permisos mínimos. **El flujo no se había ejecutado nunca en GitHub a 16 dic** (después hubo una ejecución manual que abortó en la captura, ver §9.10 de ese documento): no se puede afirmar que funcione automáticamente hasta completar la activación de la §9.7.
 
 ## 4. Mejoras implementadas en esta revisión
 

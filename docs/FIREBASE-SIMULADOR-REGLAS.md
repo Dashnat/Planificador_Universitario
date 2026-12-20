@@ -1,13 +1,13 @@
 # Guía: probar `firestore.rules` en el Simulador de reglas de Firebase Console
 
-Objetivo: comprobar a mano, **sin publicar nada**, que las reglas hacen lo esperado en el proyecto real `unitrack-8e9ff`, antes de decidir si se publican.
+Objetivo: comprobar a mano, **sin publicar nada**, que las reglas hacen lo esperado en el proyecto real `unitrack-8e9ff`, antes de publicar cada cambio.
 
-> Esta guía se escribió sin abrir la consola (no hay sesión de Firebase en el entorno de desarrollo). Los nombres de botones pueden variar un poco según el idioma y la versión de la consola; la lógica es la misma. Lo que sí está comprobado es el comportamiento de las reglas en el emulador oficial (409 pruebas correctas, ver `docs/FIREBASE-UNITRACK.md` §12).
+> Esta guía se escribió sin abrir la consola (no hay sesión de Firebase en el entorno de desarrollo). Los nombres de botones pueden variar un poco según el idioma y la versión de la consola; la lógica es la misma. Lo que sí está comprobado es el comportamiento de las reglas en el emulador oficial (la cifra vigente de pruebas del emulador está en `docs/FIREBASE-UNITRACK.md` §0.5).
 
 ## 0. Reglas de oro (léelas antes de empezar)
 
 - **No pulses «Publicar».** El simulador evalúa el texto que está en el editor de reglas **sin publicarlo**. Si cierras la pestaña sin publicar, no pasa nada.
-- Hoy el proyecto tiene reglas que niegan todo. Al pegar `firestore.rules` en el editor solo cambias el borrador; las reglas vigentes siguen siendo las de antes hasta que publiques.
+- El proyecto ya tiene reglas publicadas (según el propietario; compara su texto con `firestore.rules` antes de pegar nada: ver `docs/FIREBASE-UNITRACK.md` §0.4). Al pegar `firestore.rules` en el editor solo cambias el borrador; las reglas vigentes siguen siendo las publicadas hasta que pulses «Publicar».
 - Las simulaciones no escriben ni borran datos reales.
 - Si algo te hace dudar, recarga la página: el borrador se descarta.
 
@@ -55,7 +55,7 @@ Notas:
 
 Crear o actualizar **perfiles** y **registros válidos** exige que `updatedAt` sea igual a la hora del servidor (`request.time`), algo que la app consigue con `serverTimestamp()`. En el simulador los campos de fecha son valores fijos, así que un documento **válido** saldrá **Denegado** por `updatedAt`; no es un fallo de las reglas, es una limitación del simulador. Por eso:
 
-- No uses el simulador para confirmar que un `create` válido se acepta. Eso lo comprueban las 409 pruebas del emulador (`tests/firebase/rules/`) con el SDK real.
+- No uses el simulador para confirmar que un `create` válido se acepta. Eso lo comprueban las pruebas del emulador (`tests/firebase/rules/`) con el SDK real.
 - Sí puedes usarlo para confirmar rechazos por **campos de más** (por ejemplo, un perfil con `role: "admin"` o `isAdmin: true`): siempre debe salir ✘, con o sin fecha correcta.
 
 ## 4. Si algún resultado no coincide con la tabla

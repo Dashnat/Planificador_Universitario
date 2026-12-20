@@ -256,8 +256,8 @@ export function crearSesion(deps) {
       if (!fb) { pista.borrar(); poner({ estado: ESTADOS.LOCAL, usuario: null, perfil: null }); return; } await A.cerrarSesion(fb); },
 
     /* ----- administración de la cuenta (solo con sesión) ----- */
-    /* Cambia el nombre en Firebase Authentication y en el perfil de la nube. Si el perfil de la nube no se puede actualizar (reglas aún sin
-     * publicar, sin conexión) el nombre de la cuenta SÍ queda cambiado y se avisa de que el perfil quedó pendiente. */
+    /* Cambia el nombre en Firebase Authentication y en el perfil de la nube. Si el perfil de la nube no se puede actualizar (permisos que
+     * no lo admiten, sin conexión) el nombre de la cuenta SÍ queda cambiado y se avisa de que el perfil quedó pendiente. */
     async cambiarNombre(nombre) {
       const { fb: f, uid } = requerirSesion();
       if (st.eliminacion) throw ERROR_EN_ELIMINACION();

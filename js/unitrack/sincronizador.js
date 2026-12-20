@@ -59,7 +59,7 @@ function mensajeInterruptor(e, accion) {
   const err = aCloudError(e);
   const que = accion === 'activar' ? 'activarla' : 'apagarla';
   let causa;
-  if (err.code === 'permission-denied') causa = 'La nube no permitió guardar ese cambio en tu cuenta (las reglas de seguridad de Firestore todavía no lo admiten).';
+  if (err.code === 'permission-denied') causa = 'La nube no permitió guardar ese cambio en tu cuenta (puede que tu sesión haya vencido, que la cuenta se esté eliminando o que las reglas de seguridad de Firestore no admitan esta operación).';
   else if (esErrorDeRed(err)) causa = 'No se pudo confirmar en tu cuenta (sin conexión con la nube o respuesta demasiado lenta).';
   else causa = String(err.message || 'No se pudo guardar el cambio en tu cuenta.').slice(0, 200);
   return 'No se pudo ' + que + ': ' + causa + ' ' + QUEDA[accion];
@@ -68,7 +68,7 @@ function mensajeInterruptor(e, accion) {
 function mensajeDeFallo(errores) {
   const e = (errores || []).find(x => x && x.codigo === 'permission-denied') || (errores || [])[0];
   if (!e) return '';
-  if (e.codigo === 'permission-denied') return 'La nube no permitió guardar ni leer tus datos. Puede ser que las reglas de seguridad de Firestore aún no estén publicadas, que tu sesión haya vencido (cierra sesión y vuelve a entrar) o que esta cuenta se esté eliminando desde otro dispositivo. Todo sigue guardado en este dispositivo y se reintentará.';
+  if (e.codigo === 'permission-denied') return 'La nube no permitió guardar ni leer tus datos. Puede ser que tu sesión haya vencido (cierra sesión y vuelve a entrar), que esta cuenta se esté eliminando desde otro dispositivo o que las reglas de seguridad de Firestore no admitan esta operación. Todo sigue guardado en este dispositivo y se reintentará.';
   if (e.codigo === 'unavailable' || e.codigo === 'sin-servicio') return 'No hay conexión con la nube en este momento. Tus datos siguen guardados en este dispositivo y se enviarán al volver.';
   return String(e.mensaje || 'No se pudo sincronizar.').slice(0, 220) + ' Tus datos siguen a salvo en este dispositivo; se reintentará.';
 }

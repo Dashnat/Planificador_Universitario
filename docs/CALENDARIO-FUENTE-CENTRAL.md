@@ -2,6 +2,20 @@
 
 Rama: `feature/fuente-central-calendario` (parte de `0255bc4`). Esta fase **no** modifica `main`, **no** despliega, **no** conecta Firebase, **no** toca `S.acad`, **no** cambia el contrato `unphu-calendar/1` y **no** muestra notificaciones. Las secciones 0–8 describen el extractor (Fase 2); la sección 9 en adelante, la **publicación centralizada y su actualización diaria**, que se agregó después y sí conecta la app (`index.html`, solo la parte institucional: dirección estable y frecuencia de consulta).
 
+## Estado actual (comprobado el 19 dic 2026 contra el repositorio y el remoto)
+
+| Qué | Estado | Evidencia |
+|---|---|---|
+| Extractor, validación, compuerta, publicación inmutable y `gitpub` | Implementado y probado en local, sin red | `tests/calendar`: 267 pruebas, todas correctas (ejecutadas en esta revisión) |
+| Código en `main` | **Sí.** Los PR n.º 1 y n.º 2 están fusionados; `main` (`ec4e3bd`) trae el flujo y la tolerancia a `__cf_chl_rt_tk` | `git log origin/main` |
+| Programación diaria (cron) | **Pausada**: las líneas `schedule` están comentadas en el flujo | texto de `.github/workflows/calendario-institucional.yml` |
+| Ejecución manual en GitHub Actions | Hubo al menos una (9.10): abortó en la captura. **No hay registro en el repositorio de una ejecución posterior** | 9.10 |
+| Rama `calendario-publicado` | **No existe** en el remoto: ninguna publicación se ha completado | `git ls-remote --heads origin` (solo `main` y cuatro ramas de trabajo) |
+| Lectura desde la app | Implementada; con la rama ausente la dirección responde 404 y la app muestra «todavía no se ha publicado», conservando su copia si la tiene | 9.6 |
+| Actualización automática diaria | **No está activa y no está demostrada** | — |
+
+Lo único que se puede afirmar hoy: el flujo existe, está en `main` y se puede lanzar a mano. Que el calendario se actualice solo exige completar los pasos 4–8 de 9.7.
+
 ## 0. Alcance de esta primera versión
 
 **Solo cubre la vista de Santo Domingo** de la página oficial. La vista de La Vega **no** forma parte de esta versión: no se captura, no se procesa, no se exige y su ausencia no bloquea ninguna actualización. (Cloudflare responde con un desafío a la URL `?campus=la-vega` y también al pulsar la pestaña «La Vega»; se probó por URL, dos veces, y por pestaña, una, y no se intenta de nuevo.) Cualquier URL con parámetros —incluido `?campus=la-vega`— es rechazada por la protección de URL de la captura.
@@ -191,7 +205,7 @@ Garantías: la app **solo lee `latest.json`**, que siempre es una copia íntegra
   7. **Preparar y subir** (solo si el código fue 0): `gitpub stage` verifica a fondo y prepara únicamente los archivos permitidos (`current.json`, `latest.json`, `generations/**` **nuevas**, `.gitignore`, `.gitattributes`, `.nojekyll`, `LEEME.txt`; nunca `git add -A`). Si no hay cambios → «Sin cambios reales», no se crea commit. Si hay → `gitpub push` (commit del bot de Actions + `git push` normal; verifica el resultado).
   8. Guarda el informe (`review.md`, `abort.json`, candidatos) como artefacto 14 días y, si la extracción no fue correcta, termina en rojo.
 - **Si algo falla** (código 2 o 3: captura, Cloudflare, cambio de estructura, validación, publicación dañada, red, credenciales): no se sube nada, el trabajo termina en rojo con un resumen claro y **la última generación válida sigue vigente**.
-- **Importante:** GitHub solo permite lanzar a mano (y, cuando esté activo, ejecutar de forma programada) un flujo cuando el archivo está en la **rama por defecto**, y entonces usa el código de esa rama. Mientras todo esté solo en `feature/fuente-central-calendario` no se podrá ejecutar. Cuando se reactive el cron, GitHub lo desactivará tras 60 días sin actividad en el repositorio.
+- **Importante:** GitHub solo permite lanzar a mano (y, cuando esté activo, ejecutar de forma programada) un flujo cuando el archivo está en la **rama por defecto**, y entonces usa el código de esa rama. (Hoy el flujo ya está en `main`, tras la fusión de los PR n.º 1 y n.º 2.) Cuando se reactive el cron, GitHub lo desactivará tras 60 días sin actividad en el repositorio.
 
 **Por qué la lógica de git está en `gitpub.py` y no en el YAML:** se puede probar con repositorios reales (un remoto local), con `core.autocrlf=true`, y el YAML queda como una lista corta de pasos. Las pruebas cubren: rama existente, rama inexistente, remoto inalcanzable o inválido (no se inicia nada), archivo suelto, temporales, generación modificada o borrada, publicación o puntero dañado, sin cambios, cambio real, push rechazado porque la rama avanzó, y que cada commit remoto es una publicación completa y verificable.
 
@@ -248,7 +262,7 @@ python -m tools.calendar.gitpub push publicacion calendario-publicado --message 
 - **Sin conexión / fallos:** se conserva siempre la última copia válida (`planificador-universitario:inst-v1`, sin cambiar) y se sigue mostrando; sin copia previa, el estado es `error` con un aviso claro («Tus fechas personales no se ven afectadas»). Un fallo de red **no borra** la copia.
 - **Separación:** lo institucional vive en `INST` y en su clave aparte; es de solo lectura y no entra en `S.acad`, ni en las exportaciones, ni en los respaldos, ni en los datos personales. Un evento institucional llega `pending` y sin suspender clases salvo validación manual (`decisions.json`).
 
-### 9.7 Activación real (la hace el propietario del repositorio; **nada de esto está hecho**)
+### 9.7 Activación real (la hace el propietario del repositorio; estado a 19 dic 2026: paso 1 hecho, paso 4 intentado una vez, pasos 5–8 pendientes)
 
 **Archivos que deben llegar a la rama por defecto (`main`)** para que el flujo exista y funcione (GitHub ejecuta el flujo con el código de `main`):
 
@@ -262,12 +276,12 @@ python -m tools.calendar.gitpub push publicacion calendario-publicado --message 
 
 Los archivos de `tests/`, `docs/`, `data/calendar/latest.json` y `fixtures` **no** hacen falta para ejecutar el flujo (una prueba lo comprueba copiando solo lo anterior a una carpeta vacía y publicando desde ella). Conviene fusionar también `tests/` y `docs/`, pero no condicionan la ejecución.
 
-**Pasos para activarlo** (en este orden; todos son decisión del propietario y esta rama no hizo ninguno):
+**Pasos para activarlo** (en este orden; todos son decisión del propietario y esta documentación no ejecuta ninguno):
 
-1. Revisar y **fusionar `feature/fuente-central-calendario` a `main`** (por ejemplo con un *pull request*). No se cambia la rama por defecto.
+1. **(Hecho: los PR n.º 1 y n.º 2 están fusionados en `main`.)** Revisar y **fusionar `feature/fuente-central-calendario` a `main`** (por ejemplo con un *pull request*). No se cambia la rama por defecto.
 2. Comprobar en `Settings → Actions → General`: Actions habilitado; se permiten las acciones de GitHub (`actions/*`, las únicas que usa el flujo); si la organización fija el token en solo lectura, permitir *Read and write permissions* (el flujo ya declara `contents: write`, pero una política de organización puede impedirlo).
 3. Si hay reglas de protección de ramas o *rulesets* por patrón (`*`), excluir `calendario-publicado` o permitir al bot `github-actions[bot]` subir sin *pull request*.
-4. **Primera ejecución manual** (comprueba la infraestructura de GitHub Actions): pestaña *Actions* → «Calendario institucional (actualización diaria)» → *Run workflow* (en `main`). Es la primera vez que todo esto corre en GitHub. La programación diaria está desactivada en el flujo, así que nada más se ejecuta solo.
+4. **(Intentada una vez: abortó en la captura, ver 9.10; la rama de publicación sigue sin existir.)** **Primera ejecución manual** (comprueba la infraestructura de GitHub Actions): pestaña *Actions* → «Calendario institucional (actualización diaria)» → *Run workflow* (en `main`). Es la primera vez que todo esto corre en GitHub. La programación diaria está desactivada en el flujo, así que nada más se ejecuta solo.
 5. Comprobar, en este orden: (a) el trabajo termina en verde y el resumen dice «Publicada la generación …»; (b) existe la rama `calendario-publicado` con `current.json`, `latest.json`, `generations/<id>/`; (c) `https://raw.githubusercontent.com/Dashnat/Planificador_Universitario/calendario-publicado/latest.json` devuelve el JSON; (d) `python -m tools.calendar.publication verify publicacion --deep` sobre un clon da 0; (e) la app (ya publicada con la dirección nueva) muestra «versión …».
 6. **Segunda ejecución manual** inmediata (comprueba el comportamiento «Sin cambios reales»): debe terminar en verde con «Sin cambios reales» y **sin commit nuevo** en la rama.
 7. **Reactivar la programación diaria** (solo si 4–6 salieron bien): en `.github/workflows/calendario-institucional.yml` quitar el `# ` de las líneas `schedule` / `cron` (están comentadas junto con el motivo de la pausa), cambiar la prueba `test_solo_se_lanza_a_mano_y_la_programacion_diaria_esta_pausada` y actualizar la nota de estado de 9.4; fusionar ese cambio. Esperar a la **ejecución programada** del día siguiente (09:17 UTC) y comprobar que aparece en *Actions* con el evento `schedule` y termina en verde o en «Sin cambios reales».
@@ -290,7 +304,7 @@ Los archivos de `tests/`, `docs/`, `data/calendar/latest.json` y `fixtures` **no
 
 ### 9.9 Qué está probado y qué no
 
-**Probado localmente** (371 pruebas, `python -B -I -m unittest discover -s tests -t . -v`, sin red):
+**Probado localmente** (371 pruebas de toda la carpeta `tests` en esa etapa, `python -B -I -m unittest discover -s tests -t . -v`, sin red; el 19 dic 2026 se ejecutó solo `tests/calendar` con `-s tests/calendar`: 267 pruebas, todas correctas):
 
 - Generación, inmutabilidad, puntero atómico y cortes simulados, correspondencia manifiesto/calendario/evidencia, manipulaciones, sin cambios, cambio real, fallos y bloqueos conservando lo vigente, POMA/PACE, concurrencia (hilos y procesos), restauración.
 - **Puntero:** incompleto, tipos o formatos erróneos, huellas/rutas/tamaños/contrato/`previous` que no cuadran con la generación, señalando una generación inexistente, ilegible; `status`, `verify` y `restore` responden con un código de error, nunca con una excepción.
@@ -330,4 +344,4 @@ Los archivos de `tests/`, `docs/`, `data/calendar/latest.json` y `fixtures` **no
 1. **Una segunda ejecución real** autorizada. Estas pruebas simulan el navegador; no demuestran que Cloudflare deje pasar a los servidores de GitHub.
 2. Si la respuesta de esa primera navegación fue un bloqueo (HTTP 403/503), la extracción **seguirá abortando**, ahora con el mensaje «HTTP 403 … este entorno está bloqueado». No se intenta saltar: la salida sería ejecutar la extracción desde otro entorno autorizado o pedir a la UNPHU una forma estable de acceso, no cambiar este código.
 3. Si el token real tuviera caracteres fuera de los admitidos, la captura abortará (fallo seguro); habría que revisar la forma, sin ampliar el resto.
-4. El flujo en `main` es el de la fusión del PR n.º 1: este cambio llega a `main` solo cuando el propietario lo fusione.
+4. (Resuelto) El PR n.º 2, con este cambio, ya está fusionado en `main` (`ec4e3bd`).

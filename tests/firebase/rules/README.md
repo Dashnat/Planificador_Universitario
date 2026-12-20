@@ -2,12 +2,14 @@
 
 **Estado:** ejecutadas con el **Firebase Emulator Suite** (emulador de Firestore v1.22.0 descargado por `firebase-tools`), Java **Temurin 21.0.13**, Node 22.23.5, `firebase-tools` 15.40.0, `@firebase/rules-unit-testing` 6.0.0 y `firebase` (SDK web) 13.5.1, el mismo que usa la app.
 
-Resultado de la última corrida: **409 pruebas, 409 correctas, 0 fallidas** (`npm test`, ~35 s). Corren solo contra el emulador local (proyecto `demo-unitrack`): no tocan el proyecto real `unitrack-8e9ff`, no inician sesión y **no publican nada**.
+Resultado de la última corrida (19 dic 2026, commit `0230678`): **708 pruebas, 708 correctas, 0 fallidas** (`npm test`). La segunda auditoría había dejado 409. Corren solo contra el emulador local (proyecto `demo-unitrack`): no tocan el proyecto real `unitrack-8e9ff`, no inician sesión y **no publican nada**.
 
 | Archivo | Qué prueba |
 |---|---|
 | `firestore.rules.test.mjs` | Los casos de `casos.mjs` (más de 400 pruebas con el emulador): lectura, escritura, actualización y borrado; dueño vs. otro estudiante vs. sin sesión; perfiles (campos cerrados, sin roles, correo de la cuenta, `createdAt` inmutable, `updatedAt` del servidor); las 8 colecciones con sobre válido e inválido; ids; colecciones desconocidas; datos institucionales de solo lectura; regla final de «todo denegado». |
 | `contrato.emulador.test.mjs` | Los módulos **reales** de UniTrack (`firestore-service.js`, `sync-service.js`, `data-model.js`) con el SDK real contra el emulador: crear/actualizar el perfil, escribir las 8 colecciones con ids reales, borrado lógico, aislamiento entre dos usuarios, carrera al crear el perfil, registros no guardables, sincronización entre dos dispositivos y lectura institucional. La autenticación se simula con los contextos del emulador (uid + correo en el token): el servicio real de Authentication no interviene. |
+| `sync.emulador.test.mjs` | La sincronización de la Fase 1 con el SDK real: `rev` («comparar y cambiar»), lectura incremental, dos dispositivos con conflicto, escucha en vivo, la transacción del interruptor, red caída y la escritura en cola al eliminar la cuenta. |
+| `eliminacion.emulador.test.mjs` | El bloqueo global de la eliminación (`accountState`) con **dos dispositivos del mismo uid** (dos instancias de Firestore): otro dispositivo rechazado durante y después, escritura en cola sin red rechazada al volver, eliminación simultánea, recuperación y cancelación, lápida definitiva y estado en vivo. |
 | `casos.mjs` | Lista única de casos; también la usa el intérprete propio de la suite normal (`tests/firebase/node/test_reglas_ejecutadas.mjs`). |
 
 ## Cómo correrlas
@@ -23,7 +25,7 @@ npm test
 - `npm install` instala `firebase-tools`, `firebase` y `@firebase/rules-unit-testing` **solo dentro de esta carpeta** (UniTrack no usa npm; `node_modules` y `package-lock.json` están en `.gitignore`).
 - La primera vez, `firebase-tools` **descarga el JAR del emulador de Firestore** (130 MB) a `~/.cache/firebase/emulators`. Con `CI=true` evita preguntas interactivas.
 - `npm test` ejecuta antes `copiar-reglas.mjs`: `firebase-tools` exige que el archivo de reglas esté dentro de la carpeta del proyecto, así que se copia `firestore.rules` a `firestore.rules.copia` (ignorada por git). Además, las pruebas cargan el texto de `../../../firestore.rules` directamente, de modo que lo evaluado es siempre el archivo real.
-- Los dos archivos de prueba usan **proyectos distintos** (`demo-unitrack` y `demo-unitrack-contrato`) y `--test-concurrency=1`: `clearFirestore()` borra un proyecto entero y, si dos archivos compartieran proyecto, se pisarían (se observó en la primera corrida conjunta).
+- Los archivos de prueba usan **proyectos distintos** (`demo-unitrack`, `demo-unitrack-contrato`, `demo-unitrack-sync`, `demo-unitrack-eliminacion`) y `--test-concurrency=1`: `clearFirestore()` borra un proyecto entero y, si dos archivos compartieran proyecto, se pisarían (se observó en la primera corrida conjunta).
 - `firebase-tools` 15 avisa de que la versión 16 pedirá Java 25 o superior; con Java 21 funciona hoy.
 
 ### Si falla por Java
@@ -40,4 +42,4 @@ La suite normal (`python -m unittest discover -s tests -t .`) ejecuta los mismos
 
 ## Además
 
-Antes de publicar las reglas, pruébalas a mano en Firebase Console → Firestore Database → Reglas → **Simulador de reglas** (ver `docs/FIREBASE-UNITRACK.md`). Publicarlas es una decisión manual posterior.
+Antes de publicar cada cambio de las reglas, pruébalo a mano en Firebase Console → Firestore Database → Reglas → **Simulador de reglas** (ver `docs/FIREBASE-UNITRACK.md`). Publicarlas es una decisión manual del propietario, y hay que repetirla cada vez que cambie `firestore.rules`.
