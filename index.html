@@ -5392,7 +5392,7 @@ function ntPantalla(){
  <div class="card ntdim2">
   <div class="ntb"><div class="ntrow"><span class="ti sm t-green">${NT_IC.permiso}</span><div class="nt-t"><b>Notificaciones del sistema <span class="ntbadge ${pi.c}" id="ntBadge">${esc(pi.b)}</span></b><span id="ntEst" role="status">${esc(pi.t)}</span></div></div>
   <div class="ntopt">${ntPermiso==='pendiente'&&ntPlat&&ntPlat.capacidades.sistema?`<button type="button" class="btn sm pri" data-ntperm>Permitir notificaciones</button>`:''}<button type="button" class="btn sm" data-ntprueba>Enviar notificación de prueba</button><span class="hint" id="ntPruebaMsg" role="status"></span></div>
-  ${ntPlat&&ntPlat.nombre==='android'&&ntPlat.exactas&&ntExacto&&ntExacto!=='no-soportado'?`<div class="ntopt"><span class="hint" id="ntExactoTxt">Avisos puntuales: ${ntExacto==='concedido'?'activados. Los avisos salen a la hora indicada.':'desactivados. Android puede retrasar los avisos unos minutos para ahorrar batería.'}</span>${ntExacto==='concedido'?'':'<button type="button" class="btn sm" data-ntexact>Activar avisos puntuales</button>'}</div>`:''}
+  ${ntPlat&&ntPlat.nombre==='android'&&ntPlat.exactas&&ntExacto&&ntExacto!=='no-soportado'?`<div class="ntopt"><span class="hint" id="ntExactoTxt">Avisos puntuales: ${ntExacto==='concedido'?'activados. Los avisos salen a la hora indicada.':'desactivados. Con el teléfono en reposo Android puede retrasar los avisos (en pruebas, ~25 min).'}</span>${ntExacto==='concedido'?'':'<button type="button" class="btn sm" data-ntexact>Activar avisos puntuales</button>'}</div>`:''}
   <p class="hint ntpl">${esc(ntPlataformaTxt())}</p></div>
  </div>
 
@@ -5432,9 +5432,21 @@ document.addEventListener('change',e=>{
  ntRefTick();
 });
 function ntRefTick(){ntFirma='';ntTick()}
+/* Android: sin el permiso de alarmas exactas, Android puede retrasar un aviso con el teléfono en reposo (medido: ~25 min). Se explica y se ofrece, solo si la persona acepta. */
+function ntDialogoExactas(){
+ msg('Avisos puntuales','<p style="margin:0 0 8px">Con el teléfono en reposo, Android puede <b>retrasar</b> tus recordatorios (a veces mucho rato) si la app no tiene permiso de <b>alarmas exactas</b>.</p><p style="margin:0 0 8px">Si lo permites, Android te llevará a su pantalla <b>Alarmas y recordatorios</b>: activa ahí el permiso para UniTrack y vuelve a la app.</p><p style="margin:0">Es opcional: UniTrack no pide desactivar el ahorro de batería ni ningún otro permiso.</p>',[{t:'Ahora no'},{t:'Abrir ajustes de Android',pri:true,fn:async()=>{try{await ntPlat.pedirExactas()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntGestor.olvidarProgramacion();ntTick()}}]);
+}
+function ntOfrecerExactas(){
+ try{
+  if(!esAndroid||!ntPlat||!ntPlat.pedirExactas||ntExacto!=='denegado'||!ntOn()||ntPermiso!=='concedido')return;
+  if(lsGet('unitrack:exactas-visto'))return;
+  if(!(S.activities||[]).some(a=>a&&a.rems&&a.rems.length))return;
+  lsSet('unitrack:exactas-visto','1');ntDialogoExactas();
+ }catch(e){}
+}
 document.addEventListener('click',e=>{
  const T=e.target.closest?e.target:null;if(!T)return;
- if(T.closest('[data-ntexact]')){msg('Avisos puntuales','<p style="margin:0 0 8px">Por defecto Android puede retrasar los avisos unos minutos para ahorrar batería. Si quieres que salgan a la hora exacta, Android te llevará a su pantalla <b>Alarmas y recordatorios</b>, donde puedes permitirlo para UniTrack.</p><p style="margin:0">Es opcional y puedes quitarlo cuando quieras en esa misma pantalla.</p>',[{t:'Ahora no'},{t:'Abrir ajustes de Android',pri:true,fn:async()=>{try{await ntPlat.pedirExactas()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntGestor.olvidarProgramacion();ntTick()}}]);return}
+ if(T.closest('[data-ntexact]')){ntDialogoExactas();return}
  if(T.closest('[data-ntnew]')){location.hash='#actividades';setTimeout(()=>openAct(null,{date:todayS()}),150);return}
  if(T.closest('[data-ntperm]')){ntExplicar(async()=>{try{await ntPlat.pedirPermiso()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntTick()});return}
  if(T.closest('[data-ntprueba]')){
@@ -5455,9 +5467,9 @@ document.addEventListener('unitrack:cloud-ready',ntEnganchar);ntEnganchar();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ntTick()});
 /* gancho de pruebas (solo lectura): qué avisos existen entre dos instantes con los datos y preferencias actuales */
 window.__nt=Object.freeze({tick:()=>ntTick(),revisar:()=>ntGestor.revisar(),lista:()=>ntGestor.lista(),pendientes:(a,b)=>NT.calcular({subjects:S.subjects,activities:S.activities,periods:S.periods,acad:S.acad,noClass:s=>noClass(s),fmt:m=>fmt(m)},ntPrefs(),a,b).map(n=>({id:n.id,cat:n.cat,cuando:n.cuando,titulo:n.titulo,silenciada:n.silenciada}))});
-setTimeout(()=>{ntLeerPermiso().then(()=>{ntPintar();ntTick()})},1200);
+setTimeout(()=>{ntLeerPermiso().then(()=>{ntPintar();ntTick();setTimeout(ntOfrecerExactas,1500)})},1200);
 /* app de Android (Capacitor): puente nativo; en la web esto no hace nada */
-try{if(esAndroid){UniTrackAndroid.iniciar(window,{alReanudar:()=>{ntLeerPermiso().then(()=>{ntPintar();ntRender();ntFirma='';if(ntGestor)ntGestor.olvidarProgramacion();ntTick()})}});if(ntPlat&&ntPlat.iniciar)ntPlat.iniciar().catch(()=>{})}}catch(e){}
+try{if(esAndroid){UniTrackAndroid.iniciar(window,{alReanudar:()=>{ntLeerPermiso().then(()=>{ntPintar();ntRender();ntFirma='';if(ntGestor)ntGestor.olvidarProgramacion();ntTick();setTimeout(ntOfrecerExactas,1500)})}});if(ntPlat&&ntPlat.iniciar)ntPlat.iniciar().catch(()=>{})}}catch(e){}
 try{if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.tipo==='unitrack-ir'&&typeof e.data.ruta==='string'&&/^#[a-z]+$/.test(e.data.ruta))location.hash=e.data.ruta})}catch(e){}
 {const v0=VIEWS.configuracion;VIEWS.configuracion=()=>{v0();try{thMount()}catch(e){}const cs=[...$('v-configuracion').querySelectorAll('#v-configuracion > .card, #v-configuracion .cfg > .card')];const idx=[];
  cs.forEach((c,i)=>{const h=c.querySelector('h2');if(!h)return;const n=h.textContent.trim(),k=CFG_IC[n];if(!c.id)c.id='cfgc'+i;if(k){h.insertAdjacentHTML('afterbegin',`<span class="ti sm t-${CFG_COL[n]||'blue'}">${ic(k)}</span>`);h.classList.add('h2i')}idx.push([c.id,n,k])});

@@ -304,7 +304,7 @@ test('programación nativa: programa solo lo futuro, se actualiza al cambiar los
 /* ---------- adaptadores (con sustitutos: NO prueban Android ni Windows reales) ---------- */
 test('adaptador Capacitor (sustituto): cancela lo pendiente y programa con identificadores estables', async () => {
   const llamadas = [];
-  const LN = { checkPermissions: async () => ({ display: 'granted' }), requestPermissions: async () => ({ display: 'denied' }), getPending: async () => ({ notifications: [{ id: 7 }] }), cancel: async x => llamadas.push(['cancel', x]), schedule: async x => llamadas.push(['schedule', x]), createChannel: async x => llamadas.push(['canal', x]) };
+  const LN = { checkPermissions: async () => ({ display: 'granted' }), requestPermissions: async () => ({ display: 'denied' }), getPending: async () => ({ notifications: [{ id: 7, schedule: { at: new Date(Date.now() + 3600e3).toISOString() } }] }), cancel: async x => llamadas.push(['cancel', x]), schedule: async x => llamadas.push(['schedule', x]), createChannel: async x => llamadas.push(['canal', x]) };
   const a = N.plataformaCapacitor(LN);
   assert.equal(await a.permiso(), 'concedido'); assert.equal(await a.pedirPermiso(), 'denegado');
   await a.programar([{ id: 'cl|s1|x1|2027-03-01', titulo: 'T', cuerpo: 'C', cuando: dia(LUNES, 9, 45), ruta: '#horario' }]);

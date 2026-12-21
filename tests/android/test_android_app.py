@@ -195,6 +195,17 @@ class AndroidApp(unittest.TestCase):
         s.page.wait_for_timeout(400)
         self.assertEqual(self.cap(s)['llamadas'].count('changeExact'), 1)
 
+    def test_si_hay_recordatorios_y_faltan_alarmas_exactas_se_ofrece_una_sola_vez_y_con_explicacion(self):
+        a = {'id': 'e1', 'name': 'Entrega', 'cat': 'tarea', 'date': '2027-03-05', 'start': 600, 'end': 660, 'periodId': 'p1', 'subjectId': '', 'reminder': None, 'rems': ['2027-03-04T18:00']}
+        s = self.abrir(semilla(activa(), actividades=[a]), exacto='denied', reloj=hora(8, 0, (2027, 3, 2)))
+        s.page.wait_for_selector('#dMsg[open]', timeout=6000)
+        self.assertIn('retrasar', s.page.inner_text('#dMsg'))
+        self.assertNotIn('changeExact', self.cap(s)['llamadas'], 'primero se explica; no se abre nada solo')
+        s.page.click('#dMsg button:has-text("Ahora no")')
+        s.page.reload()
+        s.page.wait_for_timeout(4000)
+        self.assertFalse(s.page.evaluate("document.getElementById('dMsg').open"), 'no se vuelve a insistir')
+
     def test_con_alarmas_exactas_concedidas_los_avisos_se_programan_exactos(self):
         s = self.abrir(semilla(activa()), exacto='granted', reloj=hora(6))
         avisos = self.programadas(s)

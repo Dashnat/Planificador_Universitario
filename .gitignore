@@ -24,3 +24,5 @@ tests/firebase/rules/firestore-debug.log
 *.aab
 *.jks
 *.keystore
+
+/.idea/

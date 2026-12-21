@@ -64,17 +64,21 @@ if (v < 17) {
 
 /* 3) web + sincronizar + compilar */
 const env = { ...process.env, ANDROID_HOME: sdk };
-const npx = win ? 'npx.cmd' : 'npx';
 function ejecutar(cmd, args, cwd) {
   console.log('\n› ' + [cmd, ...args].join(' '));
-  const r = spawnSync(cmd, args, { cwd, env, stdio: 'inherit', shell: win });
+  /* en Windows los .cmd/.bat solo se pueden lanzar a través de cmd.exe (con las rutas entre comillas: pueden tener espacios); node y demás, directos */
+  const viaShell = win && /\.(cmd|bat)$/i.test(cmd);
+  const q = s => (/\s/.test(s) ? '"' + s + '"' : s);
+  const r = viaShell
+    ? spawnSync('"' + cmd + '" ' + args.map(q).join(' '), { cwd, env, stdio: 'inherit', shell: true })
+    : spawnSync(cmd, args, { cwd, env, stdio: 'inherit' });
   if (r.status !== 0) { console.error('\n✖ Falló: ' + [cmd, ...args].join(' ')); process.exit(r.status || 1); }
 }
 ejecutar(process.execPath, [path.join(RAIZ, 'scripts', 'android', 'construir-web.mjs')], RAIZ);
-ejecutar(npx, ['cap', 'sync', 'android'], RAIZ);
+ejecutar(process.execPath, [path.join(RAIZ, 'node_modules', '@capacitor', 'cli', 'bin', 'capacitor'), 'sync', 'android'], RAIZ);
 const lp = path.join(ANDROID, 'local.properties');
 if (!fs.existsSync(lp)) fs.writeFileSync(lp, 'sdk.dir=' + sdk.replace(/\\/g, '\\\\').replace(/:/g, '\\:') + '\n'); // está en .gitignore
-ejecutar(win ? 'gradlew.bat' : './gradlew', ['assembleDebug'], ANDROID);
+ejecutar(path.join(ANDROID, win ? 'gradlew.bat' : 'gradlew'), ['assembleDebug'], ANDROID);
 
 const apk = path.join(ANDROID, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
 if (!fs.existsSync(apk)) falta('Gradle terminó pero no se encontró el APK en la ruta esperada.', ['Revisa el registro de arriba.']);

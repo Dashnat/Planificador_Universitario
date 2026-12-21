@@ -396,8 +396,11 @@
     })());
     const exactasOk = async () => { try { return !!LN.checkExactNotificationSetting && (await LN.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (e) { return false; } };
     const pendientes = async () => { try { return ((await LN.getPending()) || {}).notifications || []; } catch (e) { return []; } };
-    const mismo = (p, d) => !!p && p.title === d.title && p.body === d.body && p.channelId === d.channelId && !!p.isExactNotification === !!d.isExactNotification
-      && !!p.schedule && new Date(p.schedule.at).getTime() === d.schedule.at.getTime() && ((p.extra && p.extra.ruta) || '') === d.extra.ruta;
+    /* getPending() NO devuelve el canal, así que viaja también en extra.canal para poder compararlo. Además devuelve los avisos ya disparados (el plugin
+       conserva su registro): solo cuentan como pendientes los que aún no vencen. */
+    const futuro = p => !!p.schedule && new Date(p.schedule.at).getTime() > Date.now();
+    const mismo = (p, d) => !!p && p.title === d.title && p.body === d.body && !!p.isExactNotification === !!d.isExactNotification
+      && !!p.schedule && new Date(p.schedule.at).getTime() === d.schedule.at.getTime() && ((p.extra && p.extra.ruta) || '') === d.extra.ruta && ((p.extra && p.extra.canal) || '') === d.extra.canal;
     return {
       nombre: 'android',
       capacidades: { sistema: true, programadas: true, segundoPlano: 'alarmas-del-sistema', alarmasExactas: true },
@@ -413,7 +416,7 @@
         if (n.cuando && Date.now() - n.cuando > YA_SALIO) return;   // ya salió por su alarma programada
         await asegurarCanales();
         const id = idDe(n.id);
-        const pend = await pendientes();
+        const pend = (await pendientes()).filter(futuro);
         if (!pend.some(p => p.id === id)) {
           try { const ent = (await LN.getDeliveredNotifications()).notifications || []; if (ent.some(x => x.id === id)) return; } catch (e) { /* sin esa función: se muestra */ }
         }
@@ -429,9 +432,9 @@
           let k = 0, id;
           do { id = idNumerico(k ? n.id + '#' + k : n.id); k++; } while (usados.has(id));
           usados.add(id); mapa.set(n.id, id);
-          deseadas.set(id, { id, title: n.titulo, body: n.cuerpo, channelId: n.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS, schedule: { at: new Date(n.cuando), allowWhileIdle: true }, extra: { ruta: n.ruta || '' }, isExactNotification: exacto });
+          deseadas.set(id, { id, title: n.titulo, body: n.cuerpo, channelId: n.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS, schedule: { at: new Date(n.cuando), allowWhileIdle: true }, extra: { ruta: n.ruta || '', canal: n.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS }, isExactNotification: exacto });
         }
-        const pend = await pendientes();
+        const pend = (await pendientes()).filter(futuro);
         const sobran = pend.filter(p => !deseadas.has(p.id));
         if (sobran.length) await LN.cancel({ notifications: sobran.map(x => ({ id: x.id })) });
         const vigentes = new Map(pend.filter(p => deseadas.has(p.id)).map(p => [p.id, p]));

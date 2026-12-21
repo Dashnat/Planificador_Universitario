@@ -117,6 +117,20 @@ test('programar: identificadores distintos aunque dos avisos choquen, y tope de 
   assert.equal(p.programadas()[0].title, 'T0');
 });
 
+test('el plugin conserva el registro de los avisos ya disparados: no se cancelan una y otra vez ni cuentan como pendientes; el canal se compara por extra.canal', async () => {
+  const p = pluginFalso(), a = N.plataformaCapacitor(p.LN);
+  p.pend.set(99, { id: 99, title: 'vieja', body: '', schedule: { at: new Date(Date.now() - 3600e3).toISOString() }, extra: {}, isExactNotification: false });   // ya disparada
+  const l = [{ id: 'n|1', titulo: 'T', cuerpo: 'c', cuando: Date.now() + 3600e3, ruta: '#horario', sonido: true }];
+  await a.programar(l);
+  assert.equal(p.cuantas('cancel'), 0, 'lo ya disparado no se cancela');
+  const n = p.cuantas('schedule');
+  await a.programar(l);
+  assert.equal(p.cuantas('schedule'), n, 'sin cambios no reprograma');
+  await a.programar([{ ...l[0], sonido: false }]);
+  assert.equal(p.cuantas('schedule'), n + 1, 'cambiar el sonido (canal) sí reprograma');
+  assert.equal(p.programadas().find(x => x.title === 'T').canal, 'unitrack-silencio');
+});
+
 test('exactas: si la persona concedió «avisos puntuales», se programan exactos; si no, inexactos (sin ventanas)', async () => {
   const sin = pluginFalso({ exacto: 'denied' }), con = pluginFalso({ exacto: 'granted' });
   const l = [{ id: 'q|1', titulo: 'T', cuerpo: '', cuando: Date.now() + 7200e3, ruta: '' }];
