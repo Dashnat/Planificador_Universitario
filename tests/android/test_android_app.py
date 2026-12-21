@@ -185,13 +185,13 @@ class AndroidApp(unittest.TestCase):
         s.page.evaluate("location.hash = '#notificaciones'")
         s.page.wait_for_selector('.ntpg')
         s.page.wait_for_timeout(400)
-        self.assertIn('desactivados', s.page.inner_text('#ntExactoTxt'))
+        self.assertIn('sin permiso', s.page.inner_text('#ntExactoTxt'))
         self.assertNotIn('changeExact', self.cap(s)['llamadas'])
         s.page.click('[data-ntexact]')
         s.page.wait_for_selector('#dMsg[open]')
         self.assertIn('Alarmas y recordatorios', s.page.inner_text('#dMsg'))
         self.assertNotIn('changeExact', self.cap(s)['llamadas'], 'explicar antes de abrir: aún no se abrió nada')
-        s.page.click('#dMsg button:has-text("Abrir ajustes de Android")')
+        s.page.click('#dMsg button:has-text("Permitir avisos puntuales")')
         s.page.wait_for_timeout(400)
         self.assertEqual(self.cap(s)['llamadas'].count('changeExact'), 1)
 
@@ -205,6 +205,35 @@ class AndroidApp(unittest.TestCase):
         s.page.reload()
         s.page.wait_for_timeout(4000)
         self.assertFalse(s.page.evaluate("document.getElementById('dMsg').open"), 'no se vuelve a insistir')
+
+    def test_primera_activacion_explica_y_ofrece_permitir_avisos_puntuales_sin_abrir_nada_solo(self):
+        s = self.abrir(semilla({'v': 2, 'on': False}), exacto='denied')
+        s.page.evaluate("location.hash = '#notificaciones'")
+        s.page.wait_for_selector('.ntpg')
+        s.page.click('.ntpg input[type=checkbox]')                                 # interruptor general
+        s.page.wait_for_selector('#dMsg[open]', timeout=6000)
+        s.page.click('#dMsg button:has-text("Continuar")') if 'Continuar' in s.page.inner_text('#dMsg') else None
+        s.page.wait_for_selector('#dMsg[open] button:has-text("Permitir avisos puntuales")', timeout=6000)
+        self.assertIn('hora exacta', s.page.inner_text('#dMsg'))
+        self.assertNotIn('changeExact', self.cap(s)['llamadas'])
+        s.page.click('#dMsg button:has-text("Ahora no")')
+        self.assertEqual(s.page.locator('[data-ntexact]').count(), 1, 'queda la acción en la pantalla, sin insistir')
+
+    def test_si_se_revoca_el_permiso_se_detecta_al_volver_y_los_avisos_pasan_a_inexactos_sin_perder_nada(self):
+        a = {'id': 'e1', 'name': 'Entrega', 'cat': 'tarea', 'date': '2027-03-05', 'start': 600, 'end': 660, 'periodId': 'p1', 'subjectId': '', 'reminder': None, 'rems': ['2027-03-04T18:00']}
+        s = self.abrir(semilla(activa(), actividades=[a]), exacto='granted', reloj=hora(8, 0, (2027, 3, 2)))
+        antes = self.programadas(s)
+        self.assertTrue(antes and all(n['isExactNotification'] for n in antes))
+        s.page.evaluate("location.hash = '#notificaciones'")
+        s.page.wait_for_selector('.ntpg')
+        s.page.evaluate("localStorage.setItem('__ce', 'denied')")                  # la persona lo revocó en los ajustes de Android
+        self.llamar(s, 'App:resume')
+        s.page.wait_for_timeout(800)
+        despues = self.programadas(s)
+        self.assertEqual(len(despues), len(antes), 'no se pierde ningún recordatorio')
+        self.assertTrue(all(not n['isExactNotification'] for n in despues))
+        self.assertIn('sin permiso', s.page.inner_text('#ntExactoTxt'))
+        self.assertEqual(s.page.locator('[data-ntexact]').count(), 1)
 
     def test_con_alarmas_exactas_concedidas_los_avisos_se_programan_exactos(self):
         s = self.abrir(semilla(activa()), exacto='granted', reloj=hora(6))

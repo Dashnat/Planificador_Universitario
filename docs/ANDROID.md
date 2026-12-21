@@ -180,3 +180,14 @@ Instalar Android Studio, compilar el APK debug (§3), probarlo en tu teléfono c
 - Pantalla de notificaciones: campana alineada con «Tutorial» (antes un contenedor alto en su propia fila).
 
 **Qué NO se probó:** teléfono físico, reinicio del equipo con el APK nuevo, ahorro de batería de cada fabricante. Las pruebas del emulador se hicieron con el APK previo a los últimos cambios de la web.
+
+## 13. Decisión de diseño: alarmas exactas por defecto
+
+Los avisos puntuales se programan con **alarma exacta siempre que Android lo permita**; la inexacta es solo la alternativa. No hay selector técnico: la app lo gestiona sola (`isExactNotification` = permiso concedido, en `plataformaCapacitor`).
+
+- **Al activar las notificaciones por primera vez** (tras el permiso de notificaciones) se explica en un diálogo que UniTrack necesita un permiso para programar recordatorios puntuales y se ofrece «Permitir avisos puntuales». Solo al pulsarlo se abre la pantalla oficial de Android «Alarmas y recordatorios» (`changeExactNotificationSetting`). Si se responde «Ahora no», no se vuelve a insistir (clave `unitrack:exactas-visto`); queda el botón en Notificaciones → Permisos y un aviso en el formulario de recordatorios.
+- **Al volver a la app** (`App:resume`) se relee el permiso. Si se concedió, se reprograma todo como exacto; si se revocó (Android además cancela las alarmas exactas de la app), se detecta, el estado pasa a «sin permiso», se reprograma como inexacto y se permite ofrecer el diálogo una vez más. Recordatorios y preferencias no se tocan.
+- Si ya está concedido no se vuelve a pedir. En Android 11 o anterior el permiso no existe y el plugin lo reporta concedido.
+- **Aviso de puntualidad:** sin el permiso, la pantalla de notificaciones y el formulario del recordatorio dicen que Android puede retrasar el aviso.
+- **Permisos:** el APK solo declara `SCHEDULE_EXACT_ALARM` (verificado en el manifiesto fusionado, targetSdk 36). **No** se usa `USE_EXACT_ALARM`: Google Play lo restringe a apps cuya función principal es alarma/calendario y habría que declararlo y justificarlo en Play Console antes de usarlo; esa decisión (y comprobar la política vigente) queda pendiente antes de publicar.
+- **Pruebas:** automáticas con plugin simulado (primera activación, no insistir, revocación, reprogramado). En emulador (APK anterior a este cambio de interfaz) se midió inexacta ~25 min tarde vs exacta puntual. **No probado en teléfono real** ni el flujo de ajustes nuevo en emulador.

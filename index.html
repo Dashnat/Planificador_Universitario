@@ -5190,7 +5190,7 @@ const ntOn=()=>{try{return !!(NT&&ntPrefs().on)}catch(e){return false}};
 const ntPlat=NT?NT.detectarPlataforma(window):null;
 let ntPermiso='pendiente',ntSeg='',ntFirma='',ntFiltro='todas',ntCatF='';
 let ntExacto='';
-function ntLeerPermiso(){return ntPlat?ntPlat.permiso().then(async p=>{ntPermiso=p;if(ntPlat.exactas){try{ntExacto=await ntPlat.exactas()}catch(e){ntExacto='no-soportado'}}return p}).catch(()=>{ntPermiso='no-soportado';return ntPermiso}):Promise.resolve('no-soportado')}
+function ntLeerPermiso(){return ntPlat?ntPlat.permiso().then(async p=>{ntPermiso=p;if(ntPlat.exactas){try{ntExacto=await ntPlat.exactas()}catch(e){ntExacto='no-soportado'}if(ntExacto==='concedido')lsSet('unitrack:exactas-ok','1');else if(ntExacto==='denegado'&&lsGet('unitrack:exactas-ok')){lsDel('unitrack:exactas-ok');lsDel('unitrack:exactas-visto')}}return p}).catch(()=>{ntPermiso='no-soportado';return ntPermiso}):Promise.resolve('no-soportado')}
 const ntGestor=NT?NT.crearGestor({
  estado:()=>({subjects:S.subjects,activities:S.activities,periods:S.periods,acad:S.acad,noClass:s=>noClass(s),fmt:m=>fmt(m)}),
  prefs:()=>S.settings.notif,ahora:()=>Date.now(),plataforma:ntPlat,
@@ -5289,7 +5289,7 @@ function ntRemHint(){
   if(nuevos.some(s=>remMs(s)<now))t='Un recordatorio nuevo ya pasó: elige una fecha y hora futuras.';
   else if(g.list.some(s=>remMs(s)>top))t='Un recordatorio queda después de la actividad. Elige un momento anterior.';
   else if(!ntOn())t='Las notificaciones están desactivadas: este recordatorio no se enviará hasta que las actives en Configuración → Notificaciones.';
-  else{const c=NT.categoriaDeActividad(v.cat);if(!ntPrefs().cat[c])t='Tienes desactivados los recordatorios de «'+NT.NOMBRE_CAT[c]+'»: este aviso no se enviará.'}
+  else{const c=NT.categoriaDeActividad(v.cat);if(!ntPrefs().cat[c])t='Tienes desactivados los recordatorios de «'+NT.NOMBRE_CAT[c]+'»: este aviso no se enviará.';else if(esAndroid&&ntExacto==='denegado')t='Sin el permiso «Avisos puntuales», Android puede retrasar este recordatorio. Puedes permitirlo en Configuración → Notificaciones.'}
  }
  h.textContent=t;h.hidden=!t;
 }
@@ -5394,7 +5394,7 @@ function ntPantalla(){
  <div class="card ntdim2">
   <div class="ntb"><div class="ntrow"><span class="ti sm t-green">${NT_IC.permiso}</span><div class="nt-t"><b>Notificaciones del sistema <span class="ntbadge ${pi.c}" id="ntBadge">${esc(pi.b)}</span></b><span id="ntEst" role="status">${esc(pi.t)}</span></div></div>
   <div class="ntopt">${ntPermiso==='pendiente'&&ntPlat&&ntPlat.capacidades.sistema?`<button type="button" class="btn sm pri" data-ntperm>Permitir notificaciones</button>`:''}<button type="button" class="btn sm" data-ntprueba>Enviar notificación de prueba</button><span class="hint" id="ntPruebaMsg" role="status"></span></div>
-  ${ntPlat&&ntPlat.nombre==='android'&&ntPlat.exactas&&ntExacto&&ntExacto!=='no-soportado'?`<div class="ntopt"><span class="hint" id="ntExactoTxt">Avisos puntuales: ${ntExacto==='concedido'?'activados. Los avisos salen a la hora indicada.':'desactivados. Con el teléfono en reposo Android puede retrasar los avisos (en pruebas, ~25 min).'}</span>${ntExacto==='concedido'?'':'<button type="button" class="btn sm" data-ntexact>Activar avisos puntuales</button>'}</div>`:''}
+  ${ntPlat&&ntPlat.nombre==='android'&&ntPlat.exactas&&ntExacto&&ntExacto!=='no-soportado'?`<div class="ntopt"><span class="hint" id="ntExactoTxt">Avisos puntuales: ${ntExacto==='concedido'?'activados. Los avisos salen a la hora indicada.':'sin permiso: Android puede retrasar los avisos con el teléfono en reposo (sin garantía de puntualidad).'}</span>${ntExacto==='concedido'?'':'<button type="button" class="btn sm pri" data-ntexact>Permitir avisos puntuales</button>'}</div>`:''}
   <p class="hint ntpl">${esc(ntPlataformaTxt())}</p></div>
  </div>
 
@@ -5420,10 +5420,10 @@ async function ntAlternar(on,caja){
  const pm=await ntLeerPermiso();
  if(pm==='pendiente'&&ntPlat&&ntPlat.capacidades.sistema){
   caja.checked=false;
-  ntExplicar(async()=>{ntSet('on',true);try{await ntPlat.pedirPermiso()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntTick()});
+  ntExplicar(async()=>{ntSet('on',true);try{await ntPlat.pedirPermiso()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntTick();setTimeout(()=>ntOfrecerExactas(true),500)});
   return;
  }
- ntSet('on',true);ntRender();ntFirma='';ntTick();
+ ntSet('on',true);ntRender();ntFirma='';ntTick();setTimeout(()=>ntOfrecerExactas(true),500);
 }
 document.addEventListener('change',e=>{
  const t=e.target;if(!t.closest||!t.closest('#cfgNot,#v-notificaciones')||t.dataset.nk===undefined)return;
@@ -5436,13 +5436,13 @@ document.addEventListener('change',e=>{
 function ntRefTick(){ntFirma='';ntTick()}
 /* Android: sin el permiso de alarmas exactas, Android puede retrasar un aviso con el teléfono en reposo (medido: ~25 min). Se explica y se ofrece, solo si la persona acepta. */
 function ntDialogoExactas(){
- msg('Avisos puntuales','<p style="margin:0 0 8px">Con el teléfono en reposo, Android puede <b>retrasar</b> tus recordatorios (a veces mucho rato) si la app no tiene permiso de <b>alarmas exactas</b>.</p><p style="margin:0 0 8px">Si lo permites, Android te llevará a su pantalla <b>Alarmas y recordatorios</b>: activa ahí el permiso para UniTrack y vuelve a la app.</p><p style="margin:0">Es opcional: UniTrack no pide desactivar el ahorro de batería ni ningún otro permiso.</p>',[{t:'Ahora no'},{t:'Abrir ajustes de Android',pri:true,fn:async()=>{try{await ntPlat.pedirExactas()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntGestor.olvidarProgramacion();ntTick()}}]);
+ msg('Avisos puntuales','<p style="margin:0 0 8px">UniTrack necesita un permiso para programar tus recordatorios <b>a la hora exacta</b> que elijas (un examen, una entrega). Sin él, Android puede <b>retrasarlos</b> con el teléfono en reposo.</p><p style="margin:0 0 8px">Android te llevará a su pantalla <b>Alarmas y recordatorios</b>: activa ahí el permiso para UniTrack y vuelve a la app.</p><p style="margin:0">Si no lo permites, los avisos seguirán saliendo, pero sin garantía de puntualidad. No se pide ningún otro permiso ni desactivar el ahorro de batería.</p>',[{t:'Ahora no'},{t:'Permitir avisos puntuales',pri:true,fn:async()=>{try{await ntPlat.pedirExactas()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntGestor.olvidarProgramacion();ntTick()}}]);
 }
-function ntOfrecerExactas(){
+function ntOfrecerExactas(primera){
  try{
   if(!esAndroid||!ntPlat||!ntPlat.pedirExactas||ntExacto!=='denegado'||!ntOn()||ntPermiso!=='concedido')return;
   if(lsGet('unitrack:exactas-visto'))return;
-  if(!(S.activities||[]).some(a=>a&&a.rems&&a.rems.length))return;
+  if(!primera&&!(S.activities||[]).some(a=>a&&a.rems&&a.rems.length))return;
   lsSet('unitrack:exactas-visto','1');ntDialogoExactas();
  }catch(e){}
 }
