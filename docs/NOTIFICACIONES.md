@@ -166,3 +166,6 @@ el adaptador `plataformaCapacitor` (`js/notificaciones.js`) con el plugin oficia
   controles táctiles ≥ 44 px, y estructura PWA.
 - **No probado** (requiere dispositivo real): notificaciones reales del sistema operativo, segundo plano, Android (APK/PWA), Windows (EXE), ahorro de batería,
   sonido y vibración reales, comportamiento con la pantalla bloqueada, sincronización real con Firebase entre dos dispositivos.
+## 8. Avisos con la app cerrada en Android (resumen)
+
+Ver `docs/ANDROID.md` §12. Sin el permiso de alarmas exactas Android puede retrasar los avisos varios minutos con el teléfono en reposo (medido ~25 min en un emulador con Doze simulado); con el permiso salen a la hora. La app lo explica y ofrece los ajustes una vez; nunca promete puntualidad sin ese permiso. No verificado en teléfono real.

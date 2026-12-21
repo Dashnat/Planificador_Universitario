@@ -167,3 +167,16 @@ Ninguna prueba automática puede confirmar esto; pruébalo con el APK en un emul
 ## 11. Siguiente paso recomendado
 
 Instalar Android Studio, compilar el APK debug (§3), probarlo en tu teléfono con la lista de §9 y anotar qué falla. Con esos resultados se decide: ajustar los avisos por fabricante, firmar una versión de producción (keystore propio) y, si quieres publicar, preparar la ficha de Google Play.
+
+## 12. Avisos con la app cerrada: causa del retraso y qué se hizo
+
+**Síntoma:** los avisos llegaban tarde o al reabrir la app.
+
+**Causa (medida en un EMULADOR Android 17, no en un teléfono real):** las alarmas SÍ quedan registradas en Android (AlarmManager + almacén del plugin), así que no dependen de JavaScript. Pero sin el permiso de «Alarmas y recordatorios» el plugin usa alarmas *inexactas*, y con el equipo en reposo profundo (Doze, simulado con `dumpsys deviceidle force-idle`) un aviso de las 05:39 salió a las 06:04 (~25 min tarde). Con el permiso concedido, uno de las 06:25 salió a las 06:25:00. Android 14+ no concede ese permiso por defecto.
+
+**Qué se hizo:**
+- La app explica el límite y ofrece abrir los ajustes de Android **una sola vez** (clave `unitrack:exactas-visto`), solo si hay recordatorios, las notificaciones están permitidas y faltan las alarmas exactas. No se abre nada sin que la persona acepte. Sin el permiso, los avisos siguen saliendo, pero Android puede retrasarlos.
+- Se corrigió el adaptador (`plataformaCapacitor` en `js/notificaciones.js`): el plugin no devuelve el canal y conserva los registros ya disparados, lo que provocaba reprogramar todo cada vez. Ahora compara `extra.canal` y solo considera pendientes los avisos futuros.
+- Pantalla de notificaciones: campana alineada con «Tutorial» (antes un contenedor alto en su propia fila).
+
+**Qué NO se probó:** teléfono físico, reinicio del equipo con el APK nuevo, ahorro de batería de cada fabricante. Las pruebas del emulador se hicieron con el APK previo a los últimos cambios de la web.
