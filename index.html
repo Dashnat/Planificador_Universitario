@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--ink2:#334155;--line2:#f1f3f6;--bd:#cfd5df;--alt:#fafbfc;--nav:#fff;--navink:#334155;--navmuted:#5b6475;--navhov:#eef1f5;--navselbg:#e8f0fe;--navselink:#1d5fd6;--hero1:#0f2c78;--hero2:#1d5fd6;--heroink:#fff;--herobtn:#12358a;--onacc:#fff;--redt:#7f1d1d;--ambt:#7a4a00;--bg:#f6f7f9;--panel:#fff;--ink:#0f172a;--muted:#5b6475;--line:#e3e6ec;--soft:#eef1f5;--blue:#1d5fd6;--blue-d:#164bb0;--blue-l:#e8f0fe;--red:#d42a2a;--red-l:#fdecec;--green:#15803d;--green-l:#e7f6ec;--amber:#a15c07;--amber-l:#fdf3e1;--slot:34px}
+:root{color-scheme:light;--ink2:#334155;--line2:#f1f3f6;--bd:#cfd5df;--field-border:#747883;--alt:#fafbfc;--nav:#fff;--navink:#334155;--navmuted:#5b6475;--navhov:#eef1f5;--navselbg:#e8f0fe;--navselink:#1d5fd6;--hero1:#0f2c78;--hero2:#1d5fd6;--heroink:#fff;--herobtn:#12358a;--onacc:#fff;--redt:#7f1d1d;--ambt:#7a4a00;--bg:#f6f7f9;--panel:#fff;--ink:#0f172a;--muted:#5b6475;--line:#e3e6ec;--soft:#eef1f5;--blue:#1d5fd6;--blue-d:#164bb0;--blue-l:#e8f0fe;--red:#d42a2a;--red-l:#fdecec;--green:#15803d;--green-l:#e7f6ec;--amber:#a15c07;--amber-l:#fdf3e1;--slot:34px}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -84,7 +84,7 @@ nav a[aria-current=page]{background:var(--navselbg);color:var(--navselink)}
 .top .ps{display:flex;flex-wrap:nowrap;max-width:100%;white-space:nowrap;border-top:0;padding:0}
 @media(min-width:701px){.top h1{white-space:nowrap}.topr{margin-left:auto;justify-content:flex-end}.top .ps select{max-width:230px;text-overflow:ellipsis}.side .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.side .kpis small{white-space:nowrap}}
 @media(min-width:701px) and (max-width:1300px){body[data-route=horario] #tutTopN,body[data-route=inicio] #tutTopN,body[data-route=asistencia] #tutTopN{display:none}}
-.ps select{min-height:40px;border:1px solid var(--bd);border-radius:var(--radius-sm);padding:0 10px;background:var(--panel);font-size:var(--fs-base);width:auto;max-width:min(360px,calc(100vw - 170px))}
+.ps select{min-height:40px;border:1px solid var(--field-border);border-radius:var(--radius-sm);padding:0 10px;background:var(--panel);font-size:var(--fs-base);width:auto;max-width:min(360px,calc(100vw - 170px))}
 .sample{display:none;background:var(--blue-l);border-radius:var(--radius-md);padding:10px 14px;font-size:var(--fs-md);align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;margin-bottom:14px}
 .sample.on{display:flex}
 .view{display:none}.view.on{display:block}
@@ -133,7 +133,7 @@ nav a[aria-current=page]{background:var(--navselbg);color:var(--navselink)}
 .ib{width:40px;padding:0}
 .caltitle{font-size:var(--fs-xl);font-weight:700;margin:0 6px;flex:1 1 200px}
 .jump{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.jump input{min-height:40px;border:1px solid var(--bd);border-radius:var(--radius-sm);padding:0 var(--space-2);font-size:var(--fs-base);background:var(--panel)}
+.jump input{min-height:40px;border:1px solid var(--field-border);border-radius:var(--radius-sm);padding:0 var(--space-2);font-size:var(--fs-base);background:var(--panel)}
 .jump input{width:auto}.jump input[type=number]{width:96px}
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
 .month .wh{padding:var(--space-2) 6px;font-size:var(--fs-xs);font-weight:600;color:var(--muted);text-align:center;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--alt)}
@@ -231,7 +231,7 @@ nav a[aria-current=page]{background:var(--navselbg);color:var(--navselink)}
 
 <style>
 .flt{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin-bottom:var(--space-3)}
-.flt input,.flt select{min-height:40px;border:1px solid var(--bd);border-radius:var(--radius-sm);padding:0 10px;background:var(--panel);font-size:var(--fs-base)}
+.flt input,.flt select{min-height:40px;border:1px solid var(--field-border);border-radius:var(--radius-sm);padding:0 10px;background:var(--panel);font-size:var(--fs-base)}
 .flt input[type=search]{flex:1 1 220px}
 table{width:100%;border-collapse:collapse;font-size:var(--fs-md)}
 th{text-align:left;font-size:var(--fs-xs);color:var(--muted);font-weight:600;padding:10px var(--space-3);border-bottom:1px solid var(--line);background:var(--alt)}
@@ -300,7 +300,9 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 label{display:grid;gap:var(--space-1);font-size:var(--fs-sm);font-weight:500;color:var(--ink2)}
 .chk{display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-md);min-height:42px}
 .chk input{width:18px;height:18px;accent-color:var(--blue)}
-input[type=text],input[type=time],input[type=date],input[type=number],select,textarea{min-height:42px;border:1px solid var(--bd);border-radius:var(--radius-sm);padding:0 10px;font-size:var(--fs-lg);background:var(--panel);width:100%}
+input[type=text],input[type=time],input[type=date],input[type=number],select,textarea{min-height:42px;border:1px solid var(--field-border);border-radius:var(--radius-sm);padding:0 10px;font-size:var(--fs-lg);background:var(--panel);width:100%}
+/* Fase 5: mismo aspecto para los tipos que no tenían regla (sin type, email, password, search, tel, url). :where() deja la especificidad en la de un selector de elemento (0,0,1), igual que la regla global de fuentes de arriba y por debajo de cualquier regla con clase o id: los filtros, las búsquedas, la Cuenta y el Comparador siguen mandando. */
+input:where(:not([type]),[type=email],[type=password],[type=search],[type=tel],[type=url]){min-height:42px;border:1px solid var(--field-border);border-radius:var(--radius-sm);padding:0 10px;font-size:var(--fs-lg);background:var(--panel);width:100%}
 textarea{padding:var(--space-2) 10px;min-height:72px;resize:vertical}
 input:focus,select:focus,textarea:focus{border-color:var(--blue);outline:2px solid var(--blue-l)}
 input:disabled{background:var(--soft);color:#9aa2b1}
@@ -354,7 +356,7 @@ legend{font-size:var(--fs-sm);font-weight:600;padding:0 6px}
   <fieldset><legend>Color</legend><div class="sw" id="fSw"></div></fieldset>
   <fieldset><legend>Sesiones semanales</legend><div id="fSes"></div>
    <button type="button" class="btn" id="fAddSes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Agregar otro día u horario</button>
-   <p class="err" id="fErr" hidden></p>
+   <p class="err" id="fErr" role="alert" hidden></p>
    <div class="note" id="fPen" hidden></div>
    <div class="warn" id="fWarn" hidden></div>
   </fieldset>
@@ -407,7 +409,7 @@ legend{font-size:var(--fs-sm);font-weight:600;padding:0 6px}
   </div>
   <label>Notas personales<textarea id="aNot" maxlength="1000"></textarea></label>
   <p class="hint" style="margin:0">Esta app no se conecta con UNPHU Virtual: copia aquí lo que necesites y abre la plataforma para ver la tarea oficial. <a href="https://virtual.unphu.edu.do/login/index.php" target="_blank" rel="noopener noreferrer">Abrir UNPHU Virtual ↗</a></p>
-  <p class="err" id="aErr" hidden></p>
+  <p class="err" id="aErr" role="alert" hidden></p>
   <div class="warn" id="aWarn" hidden></div>
  </div>
  <div class="dlg-f"><button type="button" class="btn danger sp" id="aDel" hidden>Eliminar</button><button type="button" class="btn ghost" data-close>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
@@ -450,7 +452,7 @@ legend{font-size:var(--fs-sm);font-weight:600;padding:0 6px}
   <div class="row"><label>Tipo<select id="aeType"></select></label><label>Fecha *<span class="pickw" data-pick="range" data-title="Fecha" data-ph="Elegir fecha"><input type="hidden" id="aeDate"><input type="hidden" id="aeEnd"><button type="button" class="pick" aria-label="Fecha"></button></span></label></div>
   <label>Nota (opcional)<textarea id="aeNote" maxlength="500"></textarea></label>
   <p class="hint" id="aeDup" hidden></p>
-  <p class="err" id="aeErr" hidden></p>
+  <p class="err" id="aeErr" role="alert" hidden></p>
  </div>
  <div class="dlg-f"><button type="button" class="btn danger sp" id="aeDel" hidden>Eliminar</button><button type="button" class="btn ghost" data-close>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
 </form></dialog>
@@ -489,7 +491,7 @@ legend{font-size:var(--fs-sm);font-weight:600;padding:0 6px}
 dialog{background:var(--panel);color:var(--ink)}
 dialog label,dialog .dlg-h h2{color:var(--ink)}
 .pickw{display:block}
-button.pick{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:40px;padding:0 11px;border:1px solid var(--bd);background:var(--panel);border-radius:var(--radius-sm);text-align:left;font-size:var(--fs-md);color:var(--ink)}
+button.pick{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:40px;padding:0 11px;border:1px solid var(--field-border);background:var(--panel);border-radius:var(--radius-sm);text-align:left;font-size:var(--fs-md);color:var(--ink)}
 button.pick:hover{border-color:var(--blue);background:var(--blue-l)}
 button.pick svg{width:17px;height:17px;flex:none;color:var(--blue)}
 button.pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -633,7 +635,7 @@ textarea.big{min-height:120px;font-family:ui-monospace,Menlo,monospace;font-size
 .pcard ul{list-style:none;margin:0;padding:0}
 .ps{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:var(--space-2) var(--space-3);border-top:1px solid var(--line)}
 .ps:first-child{border-top:0}
-.pnw select.plit{margin-top:var(--space-1);min-height:30px;font-size:var(--fs-xs);padding:0 6px;border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--panel);width:auto;max-width:100%}
+.pnw select.plit{margin-top:var(--space-1);min-height:30px;font-size:var(--fs-xs);padding:0 6px;border:1px solid var(--field-border);border-radius:var(--radius-sm);background:var(--panel);width:auto;max-width:100%}
 .ps .pn{all:unset;cursor:pointer;display:block;font-size:var(--fs-md);line-height:1.3}
 .ps .pn:hover b{text-decoration:underline}.ps .pn small{display:block;color:var(--muted);font-size:var(--fs-xs)}
 .ps .cr{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap}
@@ -1517,6 +1519,9 @@ function syncPick(w){
   else if(e&&e!==a)t=medDate(a)+'  →  '+medDate(e);
   else t=cap(longDate(a))}
  b.innerHTML=(k==='time'?IC_CLK:IC_CAL)+'<span>'+esc(t)+'</span>';
+ /* Fase 5 · el nombre accesible conserva la etiqueta («Fecha de la actividad») y le suma el valor elegido, que antes quedaba tapado por el aria-label fijo */
+ if(b.dataset.lbl===undefined)b.dataset.lbl=b.getAttribute('aria-label')||w.dataset.title||'';
+ b.setAttribute('aria-label',b.dataset.lbl?b.dataset.lbl+': '+(has?t:'sin elegir'):t);b.setAttribute('aria-haspopup','dialog');
  b.classList.toggle('empty',!has);b.disabled=ins[0].disabled;
 }
 const syncAll=()=>document.querySelectorAll('.pickw').forEach(syncPick);
@@ -2239,13 +2244,17 @@ function openAe(a,pre){
  $('aeName').value=a?a.title:'';$('aeType').value=a?a.type:'evaluacion';$('aeNote').value=a?a.note||'':'';
  setP('aeDate',a?a.date:(pre&&pre.date)||todayS());setP('aeEnd',a?a.endDate||'':'');
  dupBuild();const dl=a&&DUP.p.get(a.id);$('aeDup').hidden=!dl;if(dl)$('aeDup').textContent='Posible coincidencia con la fecha de UNPHU «'+dl[0]+'»'+(dl.length>1?' y '+(dl.length-1)+' más':'')+'. Se conservan ambas; no se fusionan.';
- $('aeDel').hidden=!a;$('aeErr').hidden=true;$('dAe').showModal();$('aeName').focus();
+ $('aeDel').hidden=!a;formErr($('aeErr'),null,'');$('dAe').showModal();$('aeName').focus();
 }
+/* Fase 5 · fecha académica: mismo patrón que materia y actividad (mensaje junto al campo, foco al primer inválido, se limpia al corregir) */
+const aeRead=()=>({title:$('aeName').value.trim(),type:$('aeType').value,date:$('aeDate').value,endDate:$('aeEnd').value,note:$('aeNote').value.trim()});
+const aeVal=v=>!v.title?{t:'Escribe el nombre.',el:$('aeName')}:!pd(v.date)?{t:'Elige la fecha en el calendario.',el:$('aeDate').closest('.pickw').querySelector('button.pick')}:{t:'',el:null};
+$('aeForm').addEventListener('input',()=>{if(!$('aeErr').hidden){const r=aeVal(aeRead());formErr($('aeErr'),r.el,r.t,false)}});
+$('aeForm').addEventListener('change',()=>{if(!$('aeErr').hidden){const r=aeVal(aeRead());formErr($('aeErr'),r.el,r.t,false)}});
 $('aeForm').onsubmit=e=>{
  e.preventDefault();
- const v={title:$('aeName').value.trim(),type:$('aeType').value,date:$('aeDate').value,endDate:$('aeEnd').value,note:$('aeNote').value.trim()};
- const er=!v.title?'Escribe el nombre.':!pd(v.date)?'Elige la fecha en el calendario.':'';
- if(er){$('aeErr').textContent=er;$('aeErr').hidden=false;return}
+ const v=aeRead(),r=aeVal(v);
+ if(r.t){formErr($('aeErr'),r.el,r.t,true);return}
  if(v.endDate===v.date)v.endDate='';
  if(aeEdit)Object.assign(S.acad.find(a=>a.id===aeEdit),v);else S.acad.push({id:uid(),...v});
  $('dAe').close();commit();toast('Fecha académica guardada.');
@@ -3420,7 +3429,7 @@ VIEWS.notas=()=>{
  <div class="card"><span class="muted">Escala</span><div class="nt-scale">${LITS.map(l=>`<span><b>${l[0]}</b> ${l[1]} · ${litRange(l[0])}</span>`).join('')}</div><small class="muted">FI e I valen 0 · R no cuenta en el índice. Aprobada desde ${passMin()} pts. Puedes cambiar la escala en Configuración.</small></div></div>
  <div class="card" style="margin-bottom:12px"><h2 style="font-size:16px;margin:0 0 4px">Mi índice acumulado y este período</h2><p class="hint" style="margin:0 0 8px">Escribe tu índice y los créditos con nota que llevas <b>hasta antes del período que estás viendo</b>. Te muestro cómo quedaría con las notas de este período.</p>
  <div class="hin"><label>Mi índice acumulado<input type="number" min="0" max="4" step="0.01" inputmode="decimal" data-hset="idx" value="${S.settings.idx===null?'':S.settings.idx}" placeholder="${honorsCalc().idx!==null?rnd(honorsCalc().idx,2).toFixed(2):'ej. 3.40'}"></label><label>Créditos con nota<input type="number" min="0" max="600" step="1" inputmode="numeric" data-hset="idxCr" value="${S.settings.idx===null?'':S.settings.idxCr||''}" placeholder="${honorsCalc().cr||'ej. 60'}"></label></div>
- <div id="ntAccRes"></div>${S.settings.idx===null&&penBase().cred?`<p class="note" style="margin:8px 0 0">Tu índice sale de las notas que pusiste en el <a href="#pensum">Pensum</a>: <b>${rnd(penBase().idx,2).toFixed(2)}</b> en ${penBase().cred} créditos (${pl(penBase().n,'materia','materias')}). Si escribes un índice arriba, ese manda.</p>`:''}</div>
+ <p class="err" id="ntHinMsg" role="alert" hidden></p><div id="ntAccRes"></div>${S.settings.idx===null&&penBase().cred?`<p class="note" style="margin:8px 0 0">Tu índice sale de las notas que pusiste en el <a href="#pensum">Pensum</a>: <b>${rnd(penBase().idx,2).toFixed(2)}</b> en ${penBase().cred} créditos (${pl(penBase().n,'materia','materias')}). Si escribes un índice arriba, ese manda.</p>`:''}</div>
  <div class="card" style="margin-bottom:12px"><h2 style="font-size:16px;margin:0 0 4px">Meta de honores</h2><p class="hint" style="margin:0 0 8px">Qué promedio necesitas en lo que te falta. Usa el índice de tus períodos; si ya llevas materias de antes, escribe tu índice acumulado en la tarjeta de arriba.</p>
  <div id="ntHonRes">${honorsRes()}</div></div>
  ${subs.length?`<div class="nt-wrap"><table class="nt"><thead><tr><th>Materia</th><th>Cr.</th><th title="TP o Acumulado 1">Acum. 1</th><th title="PP1 o Acumulado 2">Acum. 2</th><th title="PP2 o Acumulado 3">Acum. 3</th><th title="EF o Acumulado 4">Acum. 4</th><th>Nota final</th><th>Literal</th><th title="Puntos que supones sumar en los acumulados que faltan">¿Y si sumo…? <small>pts</small></th><th>Necesito para ${nt.target}</th></tr></thead><tbody>
@@ -3428,14 +3437,50 @@ VIEWS.notas=()=>{
  </tbody></table></div>
  <p class="hint">Escribe los puntos que sacaste en cada acumulado; la nota final es la suma (sobre 100) cuando llenas los 4. Índice = Σ(créditos × valor del literal) ÷ Σ créditos; con R (retirada) la materia no cuenta. «Necesito para …» son los puntos que aún te faltan sumar para llegar a la meta. «¿Y si sumo…?» no se guarda: supone que consigues esos puntos más, para ver cómo quedaría tu índice (*). El literal «Auto» sale de la nota final; si ya sabes el tuyo, elígelo a mano. Menos de 70 es reprobada.</p>`:'<div class="card" style="padding:18px"><p style="margin:0">No hay materias en este período. Agrégalas en <a href="#materias">Materias</a> o abajo.</p></div>'}
 ${ntFinHTML()}
- <form class="nt-add" id="ntAdd"><b>Agregar materia solo para notas</b><input id="ntAn" placeholder="Nombre de la materia" maxlength="60" aria-label="Nombre"><input id="ntAc" type="number" min="0" max="30" placeholder="Créditos" aria-label="Créditos"><button class="btn pri" type="submit">Agregar</button></form>`;
+ <form class="nt-add" id="ntAdd"><b>Agregar materia solo para notas</b><input id="ntAn" placeholder="Nombre de la materia" maxlength="60" aria-label="Nombre"><input id="ntAc" type="number" min="0" max="30" placeholder="Créditos" aria-label="Créditos"><button class="btn pri" type="submit">Agregar</button></form><p class="err" id="ntAnErr" role="alert" hidden></p>`;
  ntUpdate();
 };
 {const v=$('v-notas');
  const sub=e=>{const tr=e.target.closest('tr[data-id]');return tr?S.subjects.find(s=>s.id===tr.dataset.id):null};
  v.addEventListener('click',e=>{if(e.target.closest('[data-fin]')){ntFinish();return}const b=e.target.closest('[data-hu]');if(!b)return;setUni(b.dataset.hu);toast('Universidad guardada.');render()});
+ /* Fase 5 · límites de Notas a la vista. El valor se sigue acotando exactamente igual que antes (puntos 0–100, índice 0–4, créditos 0–30, créditos con nota 0–600):
+    no cambia ningún cálculo ni lo que se guarda. Lo nuevo es que se avisa junto al campo (aria-invalid + mensaje) y, al salir, el campo muestra el valor que de verdad se guardó. */
+ const LIM=t=>{
+  const d=t.dataset;
+  if(d.g!==undefined||d.sim!==undefined)return {lo:0,hi:100,max:'El máximo permitido es 100 puntos.',min:'El mínimo permitido es 0 puntos.'};
+  if(d.cr!==undefined||t.id==='ntAc')return {lo:0,hi:30,int:1,max:'El máximo permitido es 30 créditos.',min:'El mínimo permitido es 0 créditos.'};
+  if(d.hset==='idx')return {lo:0,hi:4,max:'El índice máximo permitido es 4.',min:'El índice mínimo permitido es 0.'};
+  if(d.hset==='idxCr')return {lo:0,hi:600,int:1,max:'El máximo permitido es 600 créditos.',min:'El mínimo permitido es 0 créditos.'};
+  return null};
+ const say=(t,txt,bad)=>{
+  if(t.dataset.hset!==undefined||t.id==='ntAc'){formErr($(t.id==='ntAc'?'ntAnErr':'ntHinMsg'),bad?t:null,txt);return}
+  const tr=t.closest('tr[data-id]');if(!tr)return;
+  let m=tr.nextElementSibling;if(m&&!m.classList.contains('ntmsg'))m=null;
+  const clr=f=>{if(f){f.removeAttribute('aria-invalid');f.removeAttribute('aria-describedby')}};
+  if(!txt){if(m&&(!m._f||m._f===t)){clr(m._f);m.remove()}clr(t);return}
+  if(!m){m=document.createElement('tr');m.className='ntmsg';m.innerHTML='<td colspan="10"><span class="ntm err" role="alert"></span></td>';tr.after(m)}
+  const sp=m.querySelector('.ntm');if(!sp.id)sp.id='ntm'+uid();
+  if(m._f&&m._f!==t)clr(m._f);m._f=t;
+  sp.textContent=txt;
+  if(bad)t.setAttribute('aria-invalid','true');else t.removeAttribute('aria-invalid');
+  t.setAttribute('aria-describedby',sp.id);
+ };
+ const ntCheck=(t,fin)=>{
+  const L=LIM(t);if(!L)return;
+  const raw=t.value===''?NaN:+t.value;
+  if(isNaN(raw)){say(t,'',false);return}
+  const fix=Math.max(L.lo,Math.min(L.hi,L.int?Math.round(raw):raw)),over=raw>L.hi,under=raw<L.lo;
+  if(!fin){say(t,over?L.max+' Se usará '+L.hi+'.':under?L.min+' Se usará '+L.lo+'.':'',true);return}
+  if(fix!==raw){t.value=fix;say(t,over||under?'Se ajustó a '+fix+'. '+(over?L.max:L.min):'Los créditos son números enteros: se guardó '+fix+'.',false)}
+  else say(t,'',false);
+ };
+ /* solo se «ajusta» lo que la persona acaba de escribir (el valor ya se guardó acotado en el evento input); entrar y salir sin escribir no toca ni la pantalla ni los datos. El aviso de una fila se queda hasta que otro campo de esa fila tenga el suyo o se vuelva a entrar en ese campo. */
+ v.addEventListener('focusout',e=>{const t=e.target;if(t.tagName==='INPUT'&&t._ed){t._ed=false;ntCheck(t,true)}});
+ v.addEventListener('focusin',e=>{const t=e.target;if(t.tagName==='INPUT'&&LIM(t)&&!t.hasAttribute('aria-invalid'))say(t,'',false)});
  v.addEventListener('input',e=>{
   const t=e.target;
+  t._ed=true;ntCheck(t,false);
+  if(t.id==='ntAn'&&t.value.trim()&&!$('ntAnErr').hidden)formErr($('ntAnErr'),null,'');
   if(t.dataset.hset){
    if(t.dataset.hset==='idx')S.settings.idx=t.value===''?null:Math.max(0,Math.min(4,+t.value||0));
    else S.settings.idxCr=Math.max(0,Math.min(600,Math.round(+t.value||0)));
@@ -3456,7 +3501,7 @@ ${ntFinHTML()}
  });
  v.addEventListener('submit',e=>{
   if(e.target.id!=='ntAdd')return;e.preventDefault();
-  const n=$('ntAn').value.trim();if(!n){toast('Escribe el nombre de la materia.');return}
+  const n=$('ntAn').value.trim();if(!n){formErr($('ntAnErr'),$('ntAn'),'Escribe el nombre de la materia.',true);return}
   const pid=nt.pid==='all'?(S.currentPeriodId&&per(S.currentPeriodId)?S.currentPeriodId:(sortedPeriods()[0]||{}).id):nt.pid;
   if(!pid){toast('Primero crea un período académico.');return}
   const c=$('ntAc').value;
@@ -3817,6 +3862,8 @@ function deriveTheme(c){
  v['--onacc']=onTop(acc,'#0f172a','#ffffff');
  v['--ink2']=cmix(c.ink,c.bg,.2);{let t=.38,m=cmix(c.ink,c.bg,t);while(t>0&&(ctr(m,c.bg)<4.6||ctr(m,c.panel)<4.6)){t=Math.max(0,t-.04);m=cmix(c.ink,c.bg,t)}v['--muted']=m}
  v['--line']=cmix(c.ink,c.bg,.88);v['--line2']=cmix(c.ink,c.bg,dark?.93:.95);v['--soft']=cmix(c.ink,c.bg,.93);v['--bd']=cmix(c.ink,c.bg,.8);v['--alt']=cmix(c.ink,c.panel,.965);
+ /* borde de los campos (Fase 5): parte de 58 % de --ink sobre --panel (lo que ya cumplen las 20 paletas) y solo se acerca a la tinta, en pasos de 2 %, si hace falta para llegar a 3:1 (WCAG 1.4.11) sobre tarjetas Y fondo; si ni así se llega (tinta casi igual al fondo, que la app ya avisa), se queda con el mejor intento */
+ {let best=null,bm=-1;for(let i=0,t=.42;i<22;i++,t=Math.max(0,t-.02)){const b=cmix(c.ink,c.panel,t),m=Math.min(ctr(b,c.panel),ctr(b,c.bg));if(m>bm){bm=m;best=b}if(m>=3)break}v['--field-border']=best}
  const sem=dark?{g:'#4ade80',r:'#f87171',a:'#fbbf24'}:{g:'#15803d',r:'#d42a2a',a:'#a15c07'};
  /* los semánticos conservan su matiz (verde, rojo, ámbar) y nunca dependen del acento; solo se afinan para que el texto sobre su fondo suave llegue a 4.5:1 */
  const fit=col=>{let t=dark?.8:.88,k=col;for(let j=0;j<9;j++){for(;t<.95&&ctr(k,cmix(k,c.panel,t))<4.5;)t=Math.min(.95,t+.02);if(ctr(k,cmix(k,c.panel,t))>=4.5)break;k=cmix(k,tw,.06)}return [k,cmix(k,c.panel,t)]};
@@ -3863,7 +3910,7 @@ function thHTML(){
  <div id="thEd"><b class="th-h">Personalizar${custom?' <span class="tg2 enr">Personalizado</span>':''}</b>
  <div class="th-els" id="thEls">${TK.map(([k,n,d])=>`<button type="button" class="th-el" data-el="${k}" aria-pressed="${th.sel===k}"><i style="background:${t.c[k]}"></i><span><b>${n}</b><small>${d}</small></span><code>${t.c[k]}</code></button>`).join('')}</div>
  <div class="th-pick"><div class="wheel"><canvas id="thWheel" width="180" height="180" aria-label="Rueda de color"></canvas><div class="wdot" id="thDot"></div><div class="wv" id="thWv"></div></div>
- <div class="th-ctl"><label>Brillo<input type="range" id="thV" min="0" max="100" step="1" aria-label="Brillo"></label><label>Código hex<span class="hx"><i id="thSw"></i><input type="text" id="thHex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Código hex"></span></label><small class="muted" id="thErr"></small>
+ <div class="th-ctl"><label>Brillo<input type="range" id="thV" min="0" max="100" step="1" aria-label="Brillo"></label><label>Código hex<span class="hx"><i id="thSw"></i><input type="text" id="thHex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Código hex"></span></label><small class="err" id="thHexErr" role="alert" hidden></small><small class="muted" id="thErr"></small>
  <div class="bar" style="margin:6px 0 0"><button type="button" class="btn sm" id="thReset">Restablecer Clásico</button></div></div></div></div></div></div></div>`;
 }
 function thDrawWheel(){
@@ -3902,8 +3949,9 @@ function thMount(){
  wheel.addEventListener('pointermove',e=>{if(drag)pt(e)});
  wheel.addEventListener('pointerup',()=>drag=false);wheel.addEventListener('pointercancel',()=>drag=false);
  $('thV').addEventListener('input',e=>{th.v=+e.target.value/100;thSet(hsv2rgb(th.h,th.s,th.v))});
- $('thHex').addEventListener('input',e=>{const h=normHex(e.target.value);if(h){delete $('thErr').dataset.bad;[th.h,th.s,th.v]=rgb2hsv(h);thSet(h,true)}else{$('thErr').dataset.bad='1';$('thErr').textContent='Usa un código como #1d5fd6 o #fa0.'}});
- $('thHex').addEventListener('blur',()=>{delete $('thErr').dataset.bad;thPaint()});
+ /* Fase 5 · hex: el color solo se aplica si es válido; si no, el aviso va junto al campo (aria-invalid + aria-describedby) y, al salir, se vuelve al último color válido avisándolo */
+ $('thHex').addEventListener('input',e=>{const h=normHex(e.target.value);if(h){formErr($('thHexErr'),null,'');[th.h,th.s,th.v]=rgb2hsv(h);thSet(h,true)}else formErr($('thHexErr'),e.target,'Usa un código como #1d5fd6 o #fa0.')});
+ $('thHex').addEventListener('blur',e=>{const x=e.target,mal=!normHex(x.value),v=x.value;thPaint();formErr($('thHexErr'),null,mal?(v.trim()?'«'+v.trim()+'» no es un código válido. Se mantiene '+x.value+'.':'El código no puede quedar vacío. Se mantiene '+x.value+'.'):'')});
 }
 document.addEventListener('click',e=>{
  const a=e.target.closest('[data-th]'),b=e.target.closest('#thEls [data-el]'),r=e.target.closest('#thReset');
@@ -4539,7 +4587,7 @@ function cmpUI(){
  w.innerHTML=`<div class="cmh"><h2>Comparador de secciones</h2><button type="button" class="btn" data-c="close">✕ Cerrar</button></div>
  <p class="hint">Carga las secciones de tus materias y te muestro los horarios posibles sin choques. Si un profesor entra o sale, vuelve a pegar el listado o edita la sección: lo que fijaste se conserva.</p>
  <div class="card cmbox"><h3>1. Cargar secciones</h3>
-  <div class="cmup"><label class="btn pri cmfile">Subir PDF de secciones<input type="file" id="cmFile" accept=".pdf,application/pdf" multiple hidden></label><span class="hint">Descárgalo en UNPHUSist, en la opción «Horarios para selección». Puedes subir varios (uno por cada grupo de periodos que quieras ver) y elegir qué materias cargar.</span></div>
+  <div class="cmup"><label class="btn pri cmfile">Subir PDF de secciones<input type="file" id="cmFile" accept=".pdf,application/pdf" multiple></label><span class="hint">Descárgalo en UNPHUSist, en la opción «Horarios para selección». Puedes subir varios (uno por cada grupo de periodos que quieras ver) y elegir qué materias cargar.</span></div>
   ${cmpPend?cmpPendUI():''}
   <details style="margin-top:10px"${C.subs.length||cmpPend?'':' open'}><summary>O pegar el listado de la página de selección</summary><p class="hint" style="margin:6px 0">En UNPHUSist, en «Horarios para selección», selecciona la tabla, cópiala y pégala aquí. Si el día no se copia, lo eliges después.</p><textarea id="cmPaste" rows="5" placeholder="Pega aquí…"></textarea><div class="cmb2"><button type="button" class="btn pri sm" data-c="paste">Cargar secciones</button></div></details>
   <details style="margin-top:8px"><summary>Agregar una materia a mano</summary><div style="position:relative"><div class="row" style="margin-top:6px"><label>Código<input id="cmNC" maxlength="20" placeholder="ARQ-405" autocomplete="off"></label><label>Nombre<input id="cmNN" maxlength="100" placeholder="Empieza a escribir…" autocomplete="off"></label><label>Créditos<input id="cmNR" type="number" min="0" max="30" inputmode="numeric"></label></div><div id="cmSug" class="cmsug" role="listbox" hidden></div></div><p class="hint" style="margin:4px 0 0">Escribe el código o parte del nombre y elige la materia: se llenan el código, el nombre y los créditos.</p><div class="cmb2"><button type="button" class="btn sm" data-c="sadd">Agregar materia</button></div></details></div>
@@ -4650,7 +4698,7 @@ function sesRow(x){
  d.innerHTML=`<label>Día<select class="sd">${DAYS.map((n,i)=>`<option value="${i}"${i===x.day?' selected':''}>${n}</option>`).join('')}</select></label><label>Inicio${pickHTML("time","",null,{cls:"ss",lo:T0,hi:T1,v:toHM(x.start),title:"Hora de inicio",label:"Hora de inicio"})}</label><label>Fin${pickHTML("time","",null,{cls:"se",lo:T0,hi:T1,v:toHM(x.end),title:"Hora de fin",label:"Hora de fin"})}</label><button type="button" class="rm" aria-label="Quitar este día" title="Quitar este día"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button><label class="sroom">Aula o lugar de este día <span class="muted">(solo si es distinto)</span><input type="text" class="sr" maxlength="60" autocomplete="off" value="${esc(x.room||'')}" placeholder="${esc($('fRoom').value.trim()||'Igual que el aula de la materia')}"><small class="hint srn" style="display:block;margin-top:3px"></small></label><div class="sdx" role="group" aria-label="Repetir este horario en otros días"><span class="muted">Repetir igual también:</span>${DAYS_S.map((n,i)=>`<button type="button" class="chip f" data-xd="${i}" aria-pressed="false" title="${DAYS[i]}">${n}</button>`).join('')}</div>`;
  d.dataset.id=x.id||uid();srHint(d);d.querySelector('.sdx').onclick=e=>{const b=e.target.closest('[data-xd]');if(!b)return;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true');check()};d.querySelectorAll('.pickw').forEach(syncPick);
  d.addEventListener('change',e=>{if(!e.target.classList.contains('ss'))return;const a=fromHM(e.target.value),se=d.querySelector('.se'),b=fromHM(se.value);if(!isNaN(a)&&(isNaN(b)||b<=a)){se.value=toHM(Math.min(T1,a+120));syncPick(se.closest('.pickw'))}});
- d.querySelector('.rm').onclick=()=>{if($('fSes').children.length>1){d.remove();check()}else showErr('La materia necesita al menos una sesión.')};
+ d.querySelector('.rm').onclick=()=>{if($('fSes').children.length>1){d.remove();check()}else formErr($('fErr'),null,'La materia necesita al menos una sesión.',false,$('fSes'))};
  $('fSes').appendChild(d);
 }
 function openForm(s,preset,ctx){
@@ -4666,7 +4714,7 @@ function openForm(s,preset,ctx){
  fColor=s?.color||COLORS.find(c=>!used.has(c))||COLORS[used.size%COLORS.length];
  drawSw();$('fSes').innerHTML='';
  (s?s.sessions:[preset||{day:0,start:480,end:600}]).forEach(sesRow);
- $('fErr').hidden=true;check();
+ formErr($('fErr'),null,'');check();
  $('dForm').showModal();$('fName').focus();
 }
 const formSiblings=()=>fctx.siblings?fctx.siblings():pool(fctx.periodId).filter(x=>x.id!==editId);
@@ -4674,31 +4722,46 @@ function readForm(){
  const ses=[...$('fSes').children].flatMap(r=>{const base={id:r.dataset.id,day:+r.querySelector('.sd').value,start:fromHM(r.querySelector('.ss').value),end:fromHM(r.querySelector('.se').value),...(r.querySelector('.sr').value.trim()?{room:r.querySelector('.sr').value.trim()}:{})};const main=base.day;return [base,...[...r.querySelectorAll('[data-xd][aria-pressed=true]')].map(b=>+b.dataset.xd).filter(d=>d!==main).map(d=>({...base,id:base.id+'x'+d,day:d}))]});
  return {id:editId||uid(),periodId:fctx.periodId,name:$('fName').value.trim(),code:$('fCode').value.trim(),section:$('fSec').value.trim(),prof:$('fProf').value.trim(),room:$('fRoom').value.trim(),mode:$('fMode').value,credits:$('fCred').value===''?null:Math.max(0,Math.min(30,Math.round(+$('fCred').value))),color:fColor,sessions:ses};
 }
-function validate(s){
- if(!s.name)return 'Escribe el nombre de la materia.';
+/* Fase 5 · validateF devuelve el mensaje y el campo al que se refiere; validate() conserva su contrato (solo el texto). */
+function validateF(s){
+ if(!s.name)return {t:'Escribe el nombre de la materia.',el:$('fName')};
  for(const [i,x] of s.sessions.entries()){
   const n=s.sessions.length>1?` (sesión ${i+1})`:'';
-  if(isNaN(x.start)||isNaN(x.end))return 'Completa la hora de inicio y de fin'+n+'.';
-  if(x.start<T0||x.end>T1)return `El horario debe estar entre ${fmt(T0)} y ${fmt(T1)}${n}.`;
-  if(x.end<=x.start)return 'La hora de fin debe ser posterior a la de inicio'+n+'.';
+  const row=[...$('fSes').children].find(r=>r.dataset.id===x.id||x.id.startsWith(r.dataset.id+'x')),pk=c=>{const i=row&&row.querySelector(c);return i?i.closest('.pickw').querySelector('button.pick'):null};
+  if(isNaN(x.start)||isNaN(x.end))return {t:'Completa la hora de inicio y de fin'+n+'.',el:pk(isNaN(x.start)?'.ss':'.se')};
+  if(x.start<T0||x.end>T1)return {t:`El horario debe estar entre ${fmt(T0)} y ${fmt(T1)}${n}.`,el:pk(x.start<T0?'.ss':'.se')};
+  if(x.end<=x.start)return {t:'La hora de fin debe ser posterior a la de inicio'+n+'.',el:pk('.se')};
  }
- return '';
+ return {t:'',el:null};
 }
-function showErr(t){$('fErr').textContent=t;$('fErr').hidden=!t}
+function validate(s){return validateF(s).t}
+/* Fase 5 · error de formulario junto al campo: lo marca (aria-invalid), lo enlaza (aria-describedby), lo trae a la vista y, al enviar, le lleva el foco.
+   box = el <p class="err" role="alert"> del diálogo; field = campo con el problema (o null si solo hay un aviso); at = dónde colocar el mensaje si no hay campo. */
+function formErr(box,field,txt,focus,at){
+ const old=box._fld;
+ if(old&&(old!==field||!txt)){old.removeAttribute('aria-invalid');if(box._dby)old.setAttribute('aria-describedby',box._dby);else old.removeAttribute('aria-describedby');box._fld=null}
+ box.textContent=txt||'';box.hidden=!txt;
+ if(!txt)return;
+ if(field&&box._fld!==field){box._dby=field.getAttribute('aria-describedby')||'';box._fld=field;field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby',(box._dby?box._dby+' ':'')+box.id)}
+ const a=field?(field.closest('#fSes,#aRemB,.row,.hin,.nt-add')||field.closest('label')||field):at;
+ if(a&&a.nextElementSibling!==box)a.after(box);
+ if(focus){if(field)field.focus({preventScroll:true});box.scrollIntoView({block:'nearest'})}
+}
+function showErr(t,s,focus){const v=t&&s?validateF(s):{};formErr($('fErr'),v.el||null,t,focus,$('fSes'))}
 function check(){
  const s=readForm(),ok=s.sessions.filter(x=>!isNaN(x.start)&&!isNaN(x.end)&&x.end>x.start);
  const me={...s,sessions:ok},cs=conflicts([...formSiblings().filter(o=>o.id!==s.id),me],x=>x===me);
  const w=$('fWarn'),pid=fctx.periodId;
  if(cs.length){w.hidden=false;w.innerHTML=`<b>Atención: ${cs.length===1?'se detecta 1 conflicto':'se detectan '+cs.length+' conflictos'}</b><ul>${cs.map(c=>{const o=c.a.s===me?c.b.s:c.a.s;return `<li>${c.same?'Dos sesiones de esta materia se superponen':'Choca con <b>'+esc(lab(o,pid))+'</b>'} — ${cwhen(c)}</li>`}).join('')}</ul>`}
  else{w.hidden=true;w.innerHTML=''}
- if(!$('fErr').hidden)showErr(validate(s));
+ if(!$('fErr').hidden)showErr(validate(s),s);
 }
 $('form').addEventListener('input',check);$('form').addEventListener('change',check);
 $('fAddSes').onclick=()=>{const rows=[...$('fSes').children],last=rows[rows.length-1];let x={day:0,start:480,end:600};if(last){const d=+last.querySelector('.sd').value;x={day:Math.min(d+2,6),start:fromHM(last.querySelector('.ss').value)||480,end:fromHM(last.querySelector('.se').value)||600}}sesRow(x);check()};
 $('form').onsubmit=e=>{
  e.preventDefault();
  const s=readForm(),er=validate(s);
- if(er){showErr(er);return}
+ if(er){showErr(er,s,true);return}
  showErr('');
  if(fctx.onSave){$('dForm').close();fctx.onSave(s);return}
  const i=S.subjects.findIndex(o=>o.id===s.id);
@@ -4775,21 +4838,24 @@ function openAct(a,preset){
  $('aAll').checked=v.start==null;setP('aStart',toHM(v.start??480));setP('aStop',toHM(v.end??(v.start!=null?v.start+60:540)));
  fillPerSel(a?v.periodId:guessPeriod(v.date));fillSubSel(v.subjectId);
  actRemOrig=a?actRemList(a):[];aRemSet(actRemOrig);
- $('aDel').hidden=!a;$('aErr').hidden=true;
+ $('aDel').hidden=!a;formErr($('aErr'),null,'');
  actCheck();$('dAct').showModal();$('aName').focus();
 }
 function readAct(){
  const all=$('aAll').checked;
  return {name:$('aName').value.trim(),desc:$('aDesc').value.trim(),prio:$('aPri').value,st:$('aSt').value,est:Math.max(0,Math.min(2400,Math.round(+$('aEst').value)||0)),notes:$('aNot').value.trim(),cat:$('aCat').value,date:$('aDate').value,endDate:$('aEnd').value,start:all?null:fromHM($('aStart').value),end:all?null:fromHM($('aStop').value),periodId:$('aPer').value,subjectId:$('aSub').value,reminder:null,remindAt:'',rems:aRemGet().list};
 }
-function validateAct(a){
- if(!a.name)return 'Escribe el nombre de la actividad.';
- if(!pd(a.date))return 'Indica una fecha válida.';
- if(a.endDate&&!pd(a.endDate))return 'La fecha final no es válida.';
- if(a.endDate&&a.endDate<a.date)return 'La fecha final debe ser igual o posterior a la fecha de inicio.';
- if(a.start!=null){if(isNaN(a.start)||isNaN(a.end))return 'Completa la hora de inicio y de fin, o marca «Todo el día».';if(a.end<=a.start)return 'La hora de fin debe ser posterior a la de inicio.'}
- return '';
+/* Fase 5 · igual que validateF: el mensaje y el campo (el botón del selector, no el input oculto). validateAct() conserva su contrato. */
+const pickOf=id=>$(id).closest('.pickw').querySelector('button.pick');
+function validateActF(a){
+ if(!a.name)return {t:'Escribe el nombre de la actividad.',el:$('aName')};
+ if(!pd(a.date))return {t:'Indica una fecha válida.',el:pickOf('aDate')};
+ if(a.endDate&&!pd(a.endDate))return {t:'La fecha final no es válida.',el:pickOf('aDate')};
+ if(a.endDate&&a.endDate<a.date)return {t:'La fecha final debe ser igual o posterior a la fecha de inicio.',el:pickOf('aDate')};
+ if(a.start!=null){if(isNaN(a.start)||isNaN(a.end))return {t:'Completa la hora de inicio y de fin, o marca «Todo el día».',el:pickOf(isNaN(a.start)?'aStart':'aStop')};if(a.end<=a.start)return {t:'La hora de fin debe ser posterior a la de inicio.',el:pickOf('aStop')}}
+ return {t:'',el:null};
 }
+function validateAct(a){return validateActF(a).t}
 function actCheck(){
  $('aStart').disabled=$('aStop').disabled=$('aAll').checked;try{ntRemHint()}catch(e){}syncPick($('aStart').closest('.pickw'));syncPick($('aStop').closest('.pickw'));
  const a=readAct();
@@ -4797,7 +4863,7 @@ function actCheck(){
  const w=$('aWarn');
  if(!validateAct(a)&&a.start!=null){const cl=actClash(a);if(cl.length){w.hidden=false;w.innerHTML=`<b>Coincide con clases ese día</b><ul>${cl.map(c=>`<li>${esc(c.sub.name)} — ${fmt(c.x.start)} – ${fmt(c.x.end)}</li>`).join('')}</ul>`;return}}
  w.hidden=true;
- if(!$('aErr').hidden){const er=validateAct(a);$('aErr').textContent=er;$('aErr').hidden=!er}
+ if(!$('aErr').hidden){const r=validateActF(a);formErr($('aErr'),r.el,r.t,false)}
 }
 $('aForm').addEventListener('input',actCheck);
 $('aForm').addEventListener('change',e=>{
@@ -4808,8 +4874,9 @@ $('aForm').addEventListener('change',e=>{
 });
 $('aForm').onsubmit=e=>{
  e.preventDefault();
- const v=readAct();let er=validateAct(v)||aRemValidar(v);
- if(er){$('aErr').textContent=er;$('aErr').hidden=false;return}
+ const v=readAct();let r=validateActF(v);
+ if(!r.t){const t=aRemValidar(v);if(t)r={t,el:$('aRemRows').querySelector('button.pick')||$('aRemOn')}}
+ if(r.t){formErr($('aErr'),r.el,r.t,true);return}
  if(v.endDate===v.date)v.endDate='';
  if(actEdit){
   /* Si se movió la actividad, un recordatorio con fecha propia NO se mueve solo: si quedó después de la actividad, se le pregunta a la persona. */
@@ -6049,7 +6116,7 @@ try{
 .cu-campo>label:not(.chk){display:flex;flex-direction:column;gap:2px;font-size:var(--fs-sm);font-weight:500;color:var(--ink2)}
 /* El campo y su botón «Mostrar/Ocultar» viven juntos en un contenedor flexible (el borde es del contenedor): el botón nunca tapa el texto,
    queda centrado en vertical y dentro del campo aunque cambie su altura, el ancho de la pantalla o el tamaño de la letra. */
-.cu-ctl{display:flex;align-items:center;gap:var(--space-1);min-height:44px;border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--panel);padding-right:var(--space-1);box-sizing:border-box;width:100%}
+.cu-ctl{display:flex;align-items:center;gap:var(--space-1);min-height:44px;border:1px solid var(--field-border);border-radius:var(--radius-sm);background:var(--panel);padding-right:var(--space-1);box-sizing:border-box;width:100%}
 .cu-ctl:focus-within{border-color:var(--blue);outline:2px solid var(--blue-l)}
 .cu-ctl:has(input[aria-invalid=true]){border-color:var(--red)}
 .cu-ctl input{flex:1 1 auto;min-width:0;width:auto;min-height:42px;border:0!important;outline:0!important;box-shadow:none!important;background:transparent;padding:0 10px;font-size:var(--fs-lg);color:inherit;border-radius:var(--radius-sm)}
@@ -6305,7 +6372,7 @@ body.wzon{overflow:hidden}
 #v-ayuda details.hit[open]>summary::after{transform:rotate(45deg)}
 #v-ayuda details.hit{transition:box-shadow .15s}@media(hover:hover){#v-ayuda details.hit:hover{box-shadow:var(--sh-h)}}
 #v-ayuda .hbd{padding:2px var(--space-4) var(--space-4) 58px}
-#v-ayuda .hsrch input{border:1px solid var(--bd);border-radius:var(--radius-lg);background:var(--panel);color:var(--ink)}#v-ayuda .hsrch .hint{margin-top:var(--space-3)!important}
+#v-ayuda .hsrch input{border:1px solid var(--field-border);border-radius:var(--radius-lg);background:var(--panel);color:var(--ink)}#v-ayuda .hsrch .hint{margin-top:var(--space-3)!important}
 /* Actividades */
 #v-actividades .flt{display:grid;grid-template-columns:minmax(200px,2.2fr) repeat(3,minmax(165px,1fr)) auto;gap:10px;align-items:center}
 #v-actividades .flt>*{width:auto!important;grid-column:auto!important;margin:0}
@@ -6316,7 +6383,7 @@ body.wzon{overflow:hidden}
 /* Materias: columnas legibles */
 @media(min-width:901px){#mTable td:nth-child(2),#mTable td:nth-child(3),#mTable td:nth-child(4),#mTable td:nth-child(5),#mTable td:nth-child(9){white-space:nowrap}#mTable th{white-space:nowrap}}
 /* Pensum */
-.pen-tools input[type=search]{min-height:38px;border:1px solid var(--bd);border-radius:var(--radius-pill);padding:0 var(--space-4);background:var(--panel);color:var(--ink);font-size:var(--fs-md)}
+.pen-tools input[type=search]{min-height:38px;border:1px solid var(--field-border);border-radius:var(--radius-pill);padding:0 var(--space-4);background:var(--panel);color:var(--ink);font-size:var(--fs-md)}
 .pcard .ps .pn{color:var(--ink)}.pcard .ps.passed .pn{color:var(--muted)}
 .pcard{border-radius:var(--radius-xl);box-shadow:var(--sh)}
 .pcard .ps{transition:background .12s}@media(hover:hover){.pcard .ps:hover{background:var(--alt)}}
@@ -6397,7 +6464,7 @@ body.wzon{overflow:hidden}
  .jump{display:flex;gap:var(--space-2);width:100%;order:9}
  .jump .pickw{flex:1}.jump #calYear{display:none}.jump .btn.pri{flex:none}
  /* pensum: buscador */
- #v-pensum input[type=search],#v-pensum input[type=text]{width:100%;min-height:40px;border:1px solid var(--bd);border-radius:var(--radius-sm);padding:0 10px;background:var(--panel)}
+ #v-pensum input[type=search],#v-pensum input[type=text]{width:100%;min-height:40px;border:1px solid var(--field-border);border-radius:var(--radius-sm);padding:0 10px;background:var(--panel)}
  .btn,.chip,button.pick{min-height:40px}
  .tutbtn{min-height:36px}
 }
@@ -6688,6 +6755,28 @@ input[type=range]{min-height:var(--tap-target-dense)}
 html body .toast button:focus-visible{outline-color:currentColor}
 @media(pointer:coarse),(max-width:700px){.toast button{display:inline-flex;align-items:center;min-height:var(--tap-target);padding-inline:var(--space-3);margin-block:calc(var(--space-2) * -1)}}
 @media(prefers-reduced-motion:reduce){.btn:not(:disabled):active,.toast button:active{transform:none}}
+</style>
+<style id="fase5css">
+/* Fase 5 · formularios, campos y accesibilidad.
+   --field-border (borde de los campos) NO se declara aquí: lo calcula deriveTheme() junto al resto de variables del tema y applyTheme() lo escribe en <html>.
+   Es una mezcla de --ink con --panel que parte de 58 % de tinta y se acerca a ella solo si hace falta para llegar a 3:1 sobre tarjetas y fondo (WCAG 1.4.11), así que se
+   adapta a las 20 paletas y a los 7 colores editables sin una segunda fuente de verdad. El valor de :root (primera línea del <style>) es solo el de arranque, el de Clásico.
+   El placeholder reutiliza --muted, que deriveTheme() ya garantiza a ≥4,6:1 sobre fondo y tarjetas. */
+::placeholder{color:var(--muted);opacity:1}
+/* Campo con error: borde rojo (además del mensaje y de aria-invalid; no depende solo del color) */
+input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true],button.pick[aria-invalid=true]{border-color:var(--red)}
+input[aria-invalid=true]:focus,select[aria-invalid=true]:focus,textarea[aria-invalid=true]:focus{border-color:var(--red)}
+/* Mensaje de error junto al campo: separado del siguiente bloque y con el peso de un aviso */
+.dlg-b>.err,.dlg-b fieldset>.err{margin:0 0 var(--space-3);font-weight:500}
+.hin+.err,.nt-add+.err,.th-ctl>.err{margin:var(--space-2) 0 0;font-weight:500}
+/* Notas: el aviso de un valor fuera de rango va en una fila propia bajo el campo y se queda a la vista aunque la tabla se desplace en horizontal */
+table.nt tr.ntmsg td{padding:0 var(--space-2) var(--space-2);border-top:0}
+.ntm{position:sticky;left:var(--space-2);display:inline-block;max-width:min(520px,calc(100vw - 64px));margin:0;font-weight:500}
+/* Subir PDF: el <input type=file> deja de estar oculto (hidden lo sacaba del orden de tabulación). Cubre el botón sin verse: Tab lo alcanza, Enter y Espacio lo abren,
+   y el anillo de foco se dibuja en el botón. */
+.cmfile{position:relative}
+.cmfile>input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.cmfile:has(>input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
 </style>
 </body>
 </html>

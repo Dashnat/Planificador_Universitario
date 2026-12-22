@@ -65,6 +65,9 @@ const mezclaSrgb = (base, pct, otro) => APP.cmix(otro, base, pct / 100);
 const TG2 = { plan: leerEtiquetaTg2('plan'), conv: leerEtiquetaTg2('conv') };
 const fgTg2 = e => v => mezclaSrgb(e.texto, e.textoPct, v['--ink']);
 const bgTg2 = e => v => mezclaSrgb(e.fondo, e.fondoPct, v['--panel']);
+// Fase 5 · borde de los campos. --field-border lo calcula la propia deriveTheme() (mezcla de --ink y --panel que se acerca a la tinta solo si hace falta para llegar a 3:1),
+// así que aquí se lee de lo que devuelve la función REAL, igual que el resto de variables.
+const bordeCampo = v => v['--field-border'];
 // conocido:true → incumple hoy en algunas paletas y está registrado en DEUDA_CONOCIDA (no se arregla en esta fase).
 const PARES = [
   // Texto principal sobre fondos y superficies
@@ -77,6 +80,10 @@ const PARES = [
   { id: 'texto atenuado/fondo', g: 'Texto principal', fg: '--muted', bg: '--bg', min: 4.5, c: TXT },
   { id: 'texto atenuado/tarjeta', g: 'Texto principal', fg: '--muted', bg: '--panel', min: 4.5, c: TXT },
   { id: 'texto atenuado/superficie suave', g: 'Texto principal', fg: '--muted', bg: '--soft', min: 4.5, c: TXT, conocido: true },
+  // Fase 5 · campos de formulario: el borde identifica el control (1.4.11) y el placeholder es texto (usa --muted: ::placeholder{color:var(--muted);opacity:1})
+  { id: 'borde de campo/tarjeta', g: 'Campos', fg: bordeCampo, bg: '--panel', min: 3, c: UI },
+  { id: 'borde de campo/fondo', g: 'Campos', fg: bordeCampo, bg: '--bg', min: 3, c: UI },
+  { id: 'placeholder (campo)/fondo del campo', g: 'Campos', fg: '--muted', bg: '--panel', min: 4.5, c: TXT },
   // Cabecera de días del calendario (.month .wh) y días fuera del mes (.mc.out .dn, que además llevan opacity:.55)
   { id: 'texto atenuado/superficie alterna', g: 'Texto principal', fg: '--muted', bg: '--alt', min: 4.5, c: TXT, conocido: true },
   // Acento
@@ -178,7 +185,8 @@ test('el evaluador acepta una combinación válida y detecta una deficiente (con
 test('el evaluador detecta un fallo real al romper una variable de una paleta verdadera', () => {
   const clasico = THEMES.find(t => t.id === 'clasico'), v = { ...derivar(clasico.c), '--muted': '#cccccc' };
   const fallos = evaluar(v, OBLIGATORIOS).filter(r => r.ratio < r.par.min);
-  assert.deepEqual(fallos.map(r => r.par.id).sort(), ['texto atenuado/fondo', 'texto atenuado/tarjeta']);
+  // Fase 5: el placeholder reutiliza --muted, así que romper --muted también rompe el par del placeholder (se espera y se comprueba)
+  assert.deepEqual(fallos.map(r => r.par.id).sort(), ['placeholder (campo)/fondo del campo', 'texto atenuado/fondo', 'texto atenuado/tarjeta']);
 });
 
 // ───────────── 5. Las paletas y el sistema de personalización siguen intactos ─────────────
@@ -242,7 +250,7 @@ const PERSONALIZADOS = {
 };
 // Pares que deriveTheme() ajusta por construcción (acento, semánticos, menú, portada, texto atenuado). No incluye los que dependen de la elección libre
 // del usuario (texto/fondo) ni los dos que hoy NO quedan garantizados con cualquier color: acento sobre acento suave y botón blanco de la portada.
-const AJUSTADOS = ['texto atenuado/fondo', 'texto atenuado/tarjeta', 'texto sobre acento (botón)', 'acento/tarjeta (texto, enlaces)', 'acento/fondo (texto, enlaces)', 'rojo/rojo suave', 'verde/verde suave', 'ámbar/ámbar suave', 'menú: texto atenuado', 'menú: elemento seleccionado', 'portada: texto/inicio del degradado', 'portada: texto/centro del degradado', 'portada: texto/final del degradado'];
+const AJUSTADOS = ['borde de campo/tarjeta', 'borde de campo/fondo', 'placeholder (campo)/fondo del campo', 'texto atenuado/fondo', 'texto atenuado/tarjeta','texto sobre acento (botón)', 'acento/tarjeta (texto, enlaces)', 'acento/fondo (texto, enlaces)', 'rojo/rojo suave', 'verde/verde suave', 'ámbar/ámbar suave', 'menú: texto atenuado', 'menú: elemento seleccionado', 'portada: texto/inicio del degradado', 'portada: texto/centro del degradado', 'portada: texto/final del degradado'];
 for (const [nombre, c] of Object.entries(PERSONALIZADOS)) {
   test(`colores personalizados representativos «${nombre}»: los pares que deriveTheme() ajusta cumplen su umbral`, () => {
     const fallos = evaluar(derivar(c), PARES.filter(p => AJUSTADOS.includes(p.id))).filter(r => r.ratio < r.par.min).map(r => describir(nombre, r));
