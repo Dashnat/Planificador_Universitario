@@ -169,3 +169,7 @@ el adaptador `plataformaCapacitor` (`js/notificaciones.js`) con el plugin oficia
 ## 8. Avisos con la app cerrada en Android (resumen)
 
 Ver `docs/ANDROID.md` §12. Sin el permiso de alarmas exactas Android puede retrasar los avisos varios minutos con el teléfono en reposo (medido ~25 min en un emulador con Doze simulado); con el permiso salen a la hora. La app lo explica y ofrece los ajustes una vez; nunca promete puntualidad sin ese permiso. No verificado en teléfono real.
+
+## 9. Presentación de los avisos (formato actual)
+
+Título «UniTrack · <tipo>» (Android lo muestra en negrita): Clase, Asistencia, Resumen de hoy, Examen, Exposición, Entrega, Práctica, Reunión, Actividad, Vacaciones, Día feriado. Cuerpo en dos líneas: 1.ª el nombre; 2.ª lo que ocurre («Tu reunión comienza en 1 minuto.», «Vence en 2 horas.», «Tu clase comienza en 15 minutos (A-3).»), precedida de la materia si la actividad tiene una relacionada. No se inventan datos: sin hora se usa la fecha; sin materia o aula no se muestra nada. Nombres largos se acortan a 50 caracteres (el mensaje nunca se corta). **Android:** con el aviso contraído solo se ve la primera línea del texto, así que el texto contraído va en una línea «nombre · mensaje» y el expandido (BigText) conserva las dos líneas (probado en emulador). Web/PWA: el mismo contenido, en dos líneas. «Ocultar detalles» no cambia: solo «UniTrack» y «Tienes un aviso de…». Android no permite colorear partes del texto en notificaciones estándar.

@@ -170,7 +170,7 @@ Instalar Android Studio, compilar el APK debug (§3), probarlo en tu teléfono c
 
 ## 12. Avisos con la app cerrada: causa del retraso y qué se hizo
 
-**Síntoma:** los avisos llegaban tarde o al reabrir la app.
+**Síntoma:** los avisos llegaban tarde o al reabrir la app. *(Esta sección explica solo el retraso por alarmas inexactas con Doze. La causa principal de «no llega nada con la app cerrada» —la alarma no llegaba a registrarse— se encontró después: ver §14.)*
 
 **Causa (medida en un EMULADOR Android 17, no en un teléfono real):** las alarmas SÍ quedan registradas en Android (AlarmManager + almacén del plugin), así que no dependen de JavaScript. Pero sin el permiso de «Alarmas y recordatorios» el plugin usa alarmas *inexactas*, y con el equipo en reposo profundo (Doze, simulado con `dumpsys deviceidle force-idle`) un aviso de las 05:39 salió a las 06:04 (~25 min tarde). Con el permiso concedido, uno de las 06:25 salió a las 06:25:00. Android 14+ no concede ese permiso por defecto.
 
@@ -191,3 +191,34 @@ Los avisos puntuales se programan con **alarma exacta siempre que Android lo per
 - **Aviso de puntualidad:** sin el permiso, la pantalla de notificaciones y el formulario del recordatorio dicen que Android puede retrasar el aviso.
 - **Permisos:** el APK solo declara `SCHEDULE_EXACT_ALARM` (verificado en el manifiesto fusionado, targetSdk 36). **No** se usa `USE_EXACT_ALARM`: Google Play lo restringe a apps cuya función principal es alarma/calendario y habría que declararlo y justificarlo en Play Console antes de usarlo; esa decisión (y comprobar la política vigente) queda pendiente antes de publicar.
 - **Pruebas:** automáticas con plugin simulado (primera activación, no insistir, revocación, reprogramado). En emulador (APK anterior a este cambio de interfaz) se midió inexacta ~25 min tarde vs exacta puntual. **No probado en teléfono real** ni el flujo de ajustes nuevo en emulador.
+
+## 14. Avisos que «no llegan con la app cerrada»: causa raíz encontrada, correcciones y diagnóstico
+
+**Causa raíz (reproducida y verificada en el emulador, no en un teléfono real).** Las alarmas nativas SÍ funcionan con la app cerrada (ver pruebas abajo), pero **la alarma solo se registraba en Android cuando corría un temporizador de JavaScript (cada 30 s) o al volver a la app**. Guardar o editar un recordatorio no la registraba al instante. Si la persona guardaba un recordatorio y cerraba la app (o Android la mataba) antes de ese ciclo, la alarma **nunca llegaba a registrarse**: no había aviso a su hora y «aparecía» al volver a abrir. Medido: recordatorio guardado, HOME a los 2 s, `am kill` a los 4 s → ninguna alarma en `dumpsys alarm` (los guardados con más margen sí quedaban). Esto explica el comportamiento inconsistente (a veces llega, a veces no) mejor que la batería.
+
+**Correcciones (solo capa de notificaciones):**
+- `ntProgPronto()` (en `persist()`): al guardar cualquier dato se sincroniza con Android en ~250 ms; también al ocultar la app (`visibilitychange`/`pagehide`).
+- `gestor.programar()` encadena las llamadas (una cola): dos cambios seguidos ya no pueden dejar programada una lista vieja.
+- Si el plugin no puede leer el permiso (error puntual), **ya no se cancelan todas las alarmas**; solo «denegado/pendiente» vacía lo programado.
+- Diario de diagnóstico y botón **Notificaciones → Permisos del dispositivo → Ver diagnóstico** (ver abajo).
+
+**Comprobado en el emulador (Android 17, API 37) con el APK final:**
+| Escenario | Resultado |
+|---|---|
+| Guardar, salir a los 2 s y matar el proceso a los 4 s | alarma registrada |
+| 4 recordatorios seguidos (minutos 50, 51, 52, 53), proceso muerto, pantalla apagada | los 4 publicados en su minuto (±1 s), sin duplicados |
+| Reinicio del dispositivo con una alarma pendiente | restaurada por el receptor del plugin sin abrir la app; publicada a su hora |
+| Doze profundo (`deviceidle force-idle`) con alarma exacta, pantalla apagada | publicada a la hora exacta |
+| Editar la hora de un recordatorio programado | una sola alarma, a la nueva hora |
+| Eliminar la actividad | alarma cancelada |
+| Revocar «Alarmas exactas» | Android **cancela las alarmas de inmediato** (0 alarmas con la app cerrada); al abrir se reprograman como inexactas; al volver a permitirlo, exactas |
+| Revocar notificaciones | las alarmas siguen en Android, pero el aviso no se muestra; al abrir la app se cancelan; al re-conceder, se reprograman |
+| Cambiar la zona horaria | los recordatorios siguen la hora local del reloj de pared: en otra zona el de una hora ya pasada se cancela; al volver se reprograma |
+
+**Distinciones que importan:** (1) *cerrar la interfaz / segundo plano / matar el proceso* (`am kill`, deslizar desde recientes): las alarmas **persisten** (viven en `AlarmManager`) y el plugin las publica sin JavaScript; (2) **«Forzar detención»** en Ajustes: Android cancela todas las alarmas y bloquea los receptores hasta que la persona abra la app; no se puede evitar desde la app; (3) **actualizar/reinstalar el APK**: las alarmas se pierden hasta abrir la app una vez (se reprograman solas al abrir).
+
+**Diagnóstico.** Tres etapas distintas: *programada* (registrada en Android: `getPending` + `dumpsys alarm`), *recibida* (solo si el proceso estaba vivo: evento `localNotificationReceived`) y *publicada* (en la bandeja: `getDeliveredNotifications`). El diario (`unitrack:diag-avisos`, últimos 60 eventos: solo ids numéricos, horas y tipo de alarma, nunca títulos ni datos académicos) y el botón «Ver diagnóstico» muestran permisos, alarmas programadas (exacta/inexacta), lo que hay en la bandeja y los avisos vencidos que ya no están en la bandeja (se publicaron y se descartaron, o no llegaron). Por ADB: `adb shell dumpsys alarm | findstr com.unitrack.app`, `adb shell dumpsys notification --noredact`, `adb shell run-as com.unitrack.app cat shared_prefs/NOTIFICATION_STORE.xml` (APK debug).
+
+**Fabricantes y batería (hipótesis NO verificada en ningún teléfono real).** Algunos fabricantes (p. ej. Samsung con «Aplicaciones en suspensión / en suspensión profunda», Xiaomi, Huawei, Oppo, Vivo) pueden cancelar las alarmas o bloquear los receptores de una app que el sistema considera «sin usar» o que se cierra desde recientes con «cerrar/limpiar todo» (equivale a forzar detención en algunas versiones). Cómo detectarlo: abrir **Ver diagnóstico**: si hay avisos «vencidos que no están en la bandeja» y no la descartaste tú, o la lista «programadas» está vacía tras haberlas creado, el sistema canceló las alarmas. Qué puede hacer la persona: quitar UniTrack de la lista de «aplicaciones en suspensión» del fabricante y no usar «limpiar todo» si lo trata como detención forzada. La app **no** pide desactivar la optimización de batería ni abre esos ajustes sola. Alternativa técnica si se confirmara en teléfonos reales: notificaciones push remotas (FCM), que requieren servidor/Cloud Functions y quedan fuera de esta intervención.
+
+**Pruebas manuales pendientes en el teléfono real (lista concreta):** 1) crear un recordatorio a 5 min, salir y esperar con la app abierta en segundo plano; 2) igual con pantalla apagada; 3) igual cerrando desde recientes; 4) igual con el teléfono bloqueado 10 min; 5) tres recordatorios seguidos (7:48, 8:13, 8:27…); 6) editar la hora de uno programado y comprobar que no llegan dos; 7) eliminar uno y comprobar que no llega; 8) reiniciar el teléfono con uno pendiente y no abrir la app; 9) revocar «Alarmas y recordatorios» y comprobar el aviso en pantalla; 10) revocar notificaciones; 11) restaurar ambos permisos; 12) después de cada prueba abrir **Ver diagnóstico** y anotar el resultado.
