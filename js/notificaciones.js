@@ -73,6 +73,34 @@
     return min + ' min';
   }
 
+  /* Redacción de los avisos (solo presentación: no interviene en ids, momentos ni programación).
+     Título «UniTrack · <tipo>»; cuerpo en dos líneas «<nombre>» / «<mensaje>», sin inventar datos (materia, hora o aula solo si existen). */
+  const TITULO_CAT = { clases: 'Clase', asistencia: 'Asistencia', horario: 'Resumen de hoy', tareas: 'Tarea', evaluaciones: 'Evaluación', calendario: 'Recordatorio', otros: 'Recordatorio' };
+  const TITULO_ACT = { parcial: 'Examen', final: 'Examen', exposicion: 'Exposición', practica: 'Práctica', entrega: 'Entrega', reunion: 'Reunión', vacaciones: 'Vacaciones', feriado: 'Día feriado', personal: 'Actividad' };
+  /* Título «UniTrack · <tipo>» (Android lo muestra en negrita); cuerpo en dos líneas: 1.ª el nombre, 2.ª lo que ocurre. */
+  const tituloDe = (cat, tipoAct) => 'UniTrack · ' + ((tipoAct && TITULO_ACT[tipoAct]) || TITULO_CAT[cat] || 'Recordatorio');
+  const dosLineas = (nombre, mensaje) => nombre + '\n' + mensaje;
+  function corto(t, n) { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; }
+  function lapso(min) {
+    min = Math.max(1, Math.round(min));
+    if (min < 60) return min === 1 ? '1 minuto' : min + ' minutos';
+    if (min >= 1440) { const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60); return d + (d === 1 ? ' día' : ' días') + (h ? ' y ' + h + ' h' : ''); }
+    const h = Math.floor(min / 60), m = min % 60;
+    return m ? h + ' h ' + m + ' min' : h + (h === 1 ? ' hora' : ' horas');
+  }
+  /* Mensaje de un recordatorio de actividad según su categoría y el tiempo que falta (solo si la actividad tiene hora). */
+  function mensajeActividad(cat, a, tAviso, f) {
+    const tieneHora = !(a.start == null || a.start === '');
+    const rot = (ROTULO_ACT[a.cat] || 'Actividad').toLowerCase();
+    const falta = tieneHora ? Math.round((enMin(a.date, +a.start) - tAviso) / MIN) : null;
+    if (cat === 'tareas') {
+      if (falta != null) return falta >= 1 ? `Vence en ${lapso(falta)}.` : 'Vence ahora.';
+      return `Vence el ${f.getDate()}/${f.getMonth() + 1}. Recuerda completarla.`;
+    }
+    if (falta != null) return falta >= 1 ? `Tu ${rot} comienza en ${lapso(falta)}.` : `Tu ${rot} comienza ahora.`;
+    return `Es el ${f.getDate()}/${f.getMonth() + 1}.`;
+  }
+
   /* ---------- preferencias ---------- */
   function prefsDefecto() {
     return {
@@ -175,14 +203,14 @@
             const reg = (s.att || {})[dia];
             if (reg === 'c') continue; // clase cancelada
             const sid = x.id || (x.day + '-' + x.start);
-            const aula = x.room || s.room ? ' · ' + (x.room || s.room) : '';
+            const sala = corto(x.room || s.room, 16), aula = sala ? ` (${sala})` : '';
             hoy.push({ s, x });
             if (p.cat.clases) {
               const a = p.clases.antes;
-              agregar({ id: `cl|${s.id}|${sid}|${dia}`, cat: 'clases', cuando: enMin(dia, x.start) - a * MIN, titulo: a ? `Clase en ${etiquetaMin(a)}` : 'Tu clase empieza ahora', cuerpo: `${s.name} · ${fmtH(x.start)}${aula}`, ref: s.id });
+              agregar({ id: `cl|${s.id}|${sid}|${dia}`, cat: 'clases', cuando: enMin(dia, x.start) - a * MIN, titulo: tituloDe('clases'), cuerpo: dosLineas(corto(s.name, 50), `${a ? `Tu clase comienza en ${lapso(a)}` : 'Tu clase comienza ahora'}${aula}.`), ref: s.id });
             }
             if (p.cat.asistencia && !reg) {
-              agregar({ id: `as|${s.id}|${sid}|${dia}`, cat: 'asistencia', cuando: enMin(dia, x.end) + p.asistencia.despues * MIN, titulo: 'Registra tu asistencia', cuerpo: `¿Cómo te fue en ${s.name}? Anótala en Asistencia.`, ref: s.id });
+              agregar({ id: `as|${s.id}|${sid}|${dia}`, cat: 'asistencia', cuando: enMin(dia, x.end) + p.asistencia.despues * MIN, titulo: tituloDe('asistencia'), cuerpo: dosLineas(corto(s.name, 50), 'Registra tu asistencia de hoy.'), ref: s.id });
             }
           }
         }
@@ -190,7 +218,7 @@
         if (p.cat.horario && hoy.length) {
           hoy.sort((a, b) => a.x.start - b.x.start);
           const lista = hoy.slice(0, 3).map(c => `${fmtH(c.x.start)} ${c.s.name}`).join(' · ') + (hoy.length > 3 ? ` · +${hoy.length - 3}` : '');
-          agregar({ id: `hr|${dia}`, cat: 'horario', cuando: enMin(dia, hm(p.horario.hora)), titulo: `Hoy tienes ${hoy.length} ${hoy.length === 1 ? 'clase' : 'clases'}`, cuerpo: lista });
+          agregar({ id: `hr|${dia}`, cat: 'horario', cuando: enMin(dia, hm(p.horario.hora)), titulo: tituloDe('horario'), cuerpo: dosLineas(`Hoy tienes ${hoy.length} ${hoy.length === 1 ? 'clase' : 'clases'}`, corto(lista, 120)) });
         }
       }
     }
@@ -200,8 +228,9 @@
       if (a.st === 'hecha' || !fecha(a.date)) continue; // una actividad completada no genera ningún aviso
       const cat = categoriaDeActividad(a.cat);
       if (!p.cat[cat]) continue;
-      const f = fecha(a.date), cuando = a.start == null || a.start === '' ? '' : ' ' + fmtH(+a.start);
-      const detalle = `${ROTULO_ACT[a.cat] || 'Actividad'} · ${f.getDate()}/${f.getMonth() + 1}${cuando}`;
+      const f = fecha(a.date);
+      const materia = a.subjectId ? ((est.subjects || []).find(s => s.id === a.subjectId) || {}).name : '';
+      const nombre = corto(a.name, 50), pref = materia ? corto(materia, 24) + ' · ' : '';
       const marca = `${a.id}|${a.date}|${a.start == null ? '' : a.start}`;
       const minutos = new Set();
       for (const r of recordatoriosDe(a)) {
@@ -210,7 +239,7 @@
         minutos.add(clave);
         /* El identificador de un recordatorio con fecha propia NO incluye la fecha de la actividad: si la actividad se mueve, el aviso que ya salió no se repite. */
         const id = r.abs ? `ac|${a.id}|r|${r.k}` : `ac|${marca}|r|${r.k}`;
-        agregar({ id, cat, cuando: r.t, titulo: `Recordatorio: ${a.name}`, cuerpo: r.abs ? detalle : `${detalle} · ${r.antes ? 'en ' + etiquetaMin(r.antes) : 'ahora'}`, ref: a.id });
+        agregar({ id, cat, cuando: r.t, titulo: tituloDe(cat, a.cat), cuerpo: dosLineas(nombre, pref + mensajeActividad(cat, a, r.t, f)), ref: a.id });
       }
     }
     return out.sort((x, y) => x.cuando - y.cuando || (x.id < y.id ? -1 : 1));
@@ -238,6 +267,7 @@
   /* o = { estado(), prefs(), ahora(), almacen:{leer(),escribir(x)}, plataforma, alCambiar(), alNotificar(item,{mostrada}) } */
   function crearGestor(o) {
     let datos = null;
+    let colaProg = Promise.resolve();
     let firma = null; // nada programado todavía: la primera vez siempre se sincroniza (incluso con lista vacía, para cancelar lo anterior)
     const ahora = () => (o.ahora ? o.ahora() : Date.now());
     const prefs = () => normalizarPrefs(o.prefs ? o.prefs() : null);
@@ -297,22 +327,33 @@
         return true;
       },
       /* Avisos futuros en plataformas que programan (Android): los próximos 14 días. Compara con lo ya programado para no repetir el trabajo. */
-      async programar(dias = 14) {
-        const p = prefs(), pl = o.plataforma;
-        if (!pl || !pl.capacidades || !pl.capacidades.programadas || !pl.programar) return { programados: 0, omitido: true };
-        const t = ahora(), d = cargar();
-        let lista = [];
-        if (p.on && (await pl.permiso()) === 'concedido') {
-          lista = calcular(o.estado ? o.estado() : {}, p, t, t + dias * DIA).filter(n => !n.silenciada && !d.entregadas[n.id]).map(n => {
-            const s = textoSeguro(n, p);
-            return { id: n.id, cat: n.cat, cuando: n.cuando, titulo: s.titulo, cuerpo: s.cuerpo, ruta: n.ruta, sonido: p.sonido };
-          });
-        }
-        const f = lista.map(n => n.id + '@' + n.cuando).join(',');
-        if (f === firma) return { programados: lista.length, sinCambios: true };
-        await pl.programar(lista);
-        firma = f;
-        return { programados: lista.length };
+      /* Las llamadas se encadenan (una a la vez, y cada una lee el estado en el momento de ejecutarse): si dos cambios seguidos lanzaran dos
+         sincronizaciones en paralelo, la más lenta podría dejar programada una lista vieja. */
+      programar(dias = 14) {
+        const run = async () => {
+          const p = prefs(), pl = o.plataforma;
+          if (!pl || !pl.capacidades || !pl.capacidades.programadas || !pl.programar) return { programados: 0, omitido: true };
+          const t = ahora(), d = cargar();
+          let lista = [];
+          if (p.on) {
+            const perm = await pl.permiso();
+            /* Solo «denegado/pendiente» vacía lo programado. Si el sistema no pudo responder (error puntual del plugin) NO se toca nada: antes eso cancelaba todas las alarmas. */
+            if (perm !== 'concedido' && perm !== 'denegado' && perm !== 'pendiente') return { programados: 0, omitido: true, permiso: perm };
+            if (perm === 'concedido') {
+              lista = calcular(o.estado ? o.estado() : {}, p, t, t + dias * DIA).filter(n => !n.silenciada && !d.entregadas[n.id]).map(n => {
+                const s = textoSeguro(n, p);
+                return { id: n.id, cat: n.cat, cuando: n.cuando, titulo: s.titulo, cuerpo: s.cuerpo, ruta: n.ruta, sonido: p.sonido };
+              });
+            }
+          }
+          const f = lista.map(n => n.id + '@' + n.cuando).join(',');
+          if (f === firma) return { programados: lista.length, sinCambios: true };
+          await pl.programar(lista);
+          firma = f;
+          return { programados: lista.length };
+        };
+        colaProg = colaProg.then(run, run);
+        return colaProg;
       },
       /* Olvida lo último que se programó: la próxima llamada a programar() vuelve a sincronizar con la plataforma (p. ej. si cambió el permiso de alarmas exactas). */
       olvidarProgramacion() { firma = null; },
@@ -394,6 +435,21 @@
       try { await LN.createChannel({ id: CANAL_AVISOS, name: 'Recordatorios de UniTrack', description: 'Clases, tareas, evaluaciones y recordatorios', importance: 4, visibility: 0, vibration: true }); } catch (e) { /* el canal ya existe */ }
       try { await LN.createChannel({ id: CANAL_SILENCIO, name: 'Recordatorios sin sonido', description: 'Los mismos avisos, sin sonido', importance: 2, visibility: 0, vibration: false }); } catch (e) { /* el canal ya existe */ }
     })());
+    /* Diario de diagnóstico (solo identificadores numéricos, horas y tipo de alarma: nunca títulos, textos ni datos académicos). Últimos 60 eventos en
+       localStorage ('unitrack:diag-avisos'); se lee desde Notificaciones → Permisos → «Ver diagnóstico». */
+    const DIAG_CLAVE = 'unitrack:diag-avisos', DIAG_MAX = 60;
+    const reg = (tipo, datos) => {
+      try {
+        const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
+        if (!ls) return;
+        let a = []; try { a = JSON.parse(ls.getItem(DIAG_CLAVE) || '[]'); } catch (e) { a = []; }
+        a.push(Object.assign({ t: Date.now(), tipo }, datos || {}));
+        ls.setItem(DIAG_CLAVE, JSON.stringify(a.slice(-DIAG_MAX)));
+      } catch (e) { /* el diario nunca debe afectar a los avisos */ }
+    };
+    /* Cuerpo de dos líneas (nombre / mensaje). Android, con el aviso contraído, solo enseña la PRIMERA línea del texto (probado en emulador: «Yy…» y el mensaje
+       quedaba oculto), así que el texto contraído va en una sola línea «nombre · mensaje» y el expandido (largeBody → BigText) conserva las dos líneas. */
+    const textos = cuerpo => (typeof cuerpo === 'string' && cuerpo.includes('\n')) ? { body: cuerpo.replace(/\n/g, ' · '), largeBody: cuerpo } : { body: cuerpo };
     const exactasOk = async () => { try { return !!LN.checkExactNotificationSetting && (await LN.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (e) { return false; } };
     const pendientes = async () => { try { return ((await LN.getPending()) || {}).notifications || []; } catch (e) { return []; } };
     /* getPending() NO devuelve el canal, así que viaja también en extra.canal para poder compararlo. Además devuelve los avisos ya disparados (el plugin
@@ -420,7 +476,7 @@
         if (!pend.some(p => p.id === id)) {
           try { const ent = (await LN.getDeliveredNotifications()).notifications || []; if (ent.some(x => x.id === id)) return; } catch (e) { /* sin esa función: se muestra */ }
         }
-        await LN.schedule({ notifications: [{ id, title: n.titulo, body: n.cuerpo, channelId: o && o.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS, schedule: { at: new Date(Date.now() + 400), allowWhileIdle: true }, extra: { ruta: n.ruta || '' }, isExactNotification: false }] });
+        await LN.schedule({ notifications: [{ id, title: n.titulo, ...textos(n.cuerpo), channelId: o && o.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS, schedule: { at: new Date(Date.now() + 400), allowWhileIdle: true }, extra: { ruta: n.ruta || '' }, isExactNotification: false }] });
       },
       /* Deja programado exactamente lo que dice la lista (avisos futuros): lo que sobra se cancela; lo nuevo o cambiado se programa; lo igual no se toca. */
       async programar(lista) {
@@ -432,15 +488,37 @@
           let k = 0, id;
           do { id = idNumerico(k ? n.id + '#' + k : n.id); k++; } while (usados.has(id));
           usados.add(id); mapa.set(n.id, id);
-          deseadas.set(id, { id, title: n.titulo, body: n.cuerpo, channelId: n.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS, schedule: { at: new Date(n.cuando), allowWhileIdle: true }, extra: { ruta: n.ruta || '', canal: n.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS }, isExactNotification: exacto });
+          deseadas.set(id, { id, title: n.titulo, ...textos(n.cuerpo), channelId: n.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS, schedule: { at: new Date(n.cuando), allowWhileIdle: true }, extra: { ruta: n.ruta || '', canal: n.sonido === false ? CANAL_SILENCIO : CANAL_AVISOS }, isExactNotification: exacto });
         }
         const pend = (await pendientes()).filter(futuro);
         const sobran = pend.filter(p => !deseadas.has(p.id));
-        if (sobran.length) await LN.cancel({ notifications: sobran.map(x => ({ id: x.id })) });
         const vigentes = new Map(pend.filter(p => deseadas.has(p.id)).map(p => [p.id, p]));
         const nuevas = [...deseadas.values()].filter(d => !mismo(vigentes.get(d.id), d));
-        if (nuevas.length) await LN.schedule({ notifications: nuevas });
+        try {
+          if (sobran.length) await LN.cancel({ notifications: sobran.map(x => ({ id: x.id })) });
+          if (nuevas.length) await LN.schedule({ notifications: nuevas });
+          reg('programada', { deseadas: deseadas.size, canceladas: sobran.map(x => x.id).slice(0, 10), nuevas: nuevas.slice(0, 10).map(d => ({ id: d.id, at: d.schedule.at.getTime(), exacta: !!d.isExactNotification })), exacta: exacto });
+        } catch (e) {
+          reg('error-programar', { msg: String((e && e.message) || e).slice(0, 120) });
+          throw e;
+        }
       },
+      /* Foto del estado nativo: tres etapas distintas. «programadas» = registradas en Android (plugin); «publicadas» = en la bandeja ahora;
+         «vencidasSinBandeja» = ya debieron salir y no están en la bandeja (se publicaron y la persona las descartó, o NO llegaron). */
+      async diagnostico() {
+        const r = { plataforma: 'android', ahora: Date.now(), eventos: [] };
+        try { r.permisoNotificaciones = traducir((await LN.checkPermissions()).display); } catch (e) { r.permisoNotificaciones = 'error'; }
+        try { r.alarmasExactas = (await LN.checkExactNotificationSetting()).exact_alarm; } catch (e) { r.alarmasExactas = 'error'; }
+        let todas = []; try { todas = await pendientes(); } catch (e) { todas = []; }
+        let bandeja = []; try { bandeja = ((await LN.getDeliveredNotifications()).notifications || []).map(x => x.id); } catch (e) { bandeja = []; }
+        const info = p => ({ id: p.id, at: p.schedule && new Date(p.schedule.at).getTime(), exacta: !!p.isExactNotification });
+        r.programadas = todas.filter(futuro).map(info);
+        r.publicadas = bandeja;
+        r.vencidasSinBandeja = todas.filter(p => p.schedule && !futuro(p) && !bandeja.includes(p.id)).map(info).slice(-10);
+        try { r.eventos = JSON.parse(localStorage.getItem(DIAG_CLAVE) || '[]'); } catch (e) { r.eventos = []; }
+        return r;
+      },
+      registrar: reg,
     };
   }
   /* Windows con Tauri (@tauri-apps/plugin-notification). En escritorio el plugin NO programa: el aviso sale cuando UniTrack está en ejecución

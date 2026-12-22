@@ -122,6 +122,9 @@
     /* pulsar una notificación abre su sección (la cápsula entrega el toque aunque la app estuviera cerrada) */
     const LN = plugin(w, 'LocalNotifications');
     if (LN && LN.addListener) {
+      /* Solo se dispara si el proceso estaba vivo cuando Android entregó el aviso (con la app muerta no hay JavaScript: ahí lo único que se puede saber
+         después es qué quedó en la bandeja). Es una etapa distinta de «programada» y de «publicada»; se anota en el diario de diagnóstico. */
+      LN.addListener('localNotificationReceived', ev => { try { if (o.alRecibir) o.alRecibir(ev && ev.id); } catch (e) { /* no frena la app */ } });
       LN.addListener('localNotificationActionPerformed', ev => {
         const extra = ev && ev.notification && ev.notification.extra;
         const ruta = rutaSegura(extra && extra.ruta);

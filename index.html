@@ -729,6 +729,7 @@ select.nl{width:auto;padding:4px 6px;margin-top:4px;display:block;font-size:12px
 .arem .chk{min-height:36px}.arq{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px}.arq .chip{min-height:34px;cursor:pointer}
 @media(max-width:600px){.ntopt{padding-left:0}.ntopt select,.ntopt input[type=time]{flex:1;min-width:0}.ntpg .ntpl{margin-left:0}.ntpg .card{padding:2px 12px}.ntrow{min-height:62px}}
 .ntl{list-style:none;margin:0;padding:0;display:grid;gap:8px}.nti{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}.nti.nu{border-left:4px solid var(--blue);background:var(--blue-l)}.nti h3{margin:0 0 2px;font-size:14px}.nti p{margin:0;font-size:13px;color:var(--ink2)}.nti .ntm{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px;font-size:12px;color:var(--ink2)}.nti .ntm .btn{min-height:30px;padding:0 10px;font-size:12px}
+.nti p{white-space:pre-line}
 .ntcat{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:20px;background:var(--line);color:var(--ink2)}
 </style>
 
@@ -883,7 +884,7 @@ function migrate(d){
 }
 function readLS(k){try{const r=localStorage.getItem(k);return r?JSON.parse(r):null}catch(e){return null}}
 let storageOk=true;
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(S));if(!storageOk){const n=$('syncNote');if(n)n.textContent='Guardado automático en este navegador.'}storageOk=true;try{window.UniTrackCloud&&window.UniTrackCloud.cambioLocal&&window.UniTrackCloud.cambioLocal()}catch(x){}}catch(e){if(storageOk)toast('No se pudo guardar en este navegador (almacenamiento lleno o bloqueado).');storageOk=false;const n=$('syncNote');if(n)n.textContent='⚠ No se pudo guardar en este navegador (almacenamiento lleno o bloqueado). Exporta un respaldo JSON desde Configuración.'}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(S));if(!storageOk){const n=$('syncNote');if(n)n.textContent='Guardado automático en este navegador.'}storageOk=true;try{if(typeof ntProgPronto==='function')ntProgPronto()}catch(x){}try{window.UniTrackCloud&&window.UniTrackCloud.cambioLocal&&window.UniTrackCloud.cambioLocal()}catch(x){}}catch(e){if(storageOk)toast('No se pudo guardar en este navegador (almacenamiento lleno o bloqueado).');storageOk=false;const n=$('syncNote');if(n)n.textContent='⚠ No se pudo guardar en este navegador (almacenamiento lleno o bloqueado). Exporta un respaldo JSON desde Configuración.'}}
 function commit(){S.updatedAt=Date.now();persist();render();push()}
 let undoSnap=null;
 const snapshot=()=>{undoSnap=JSON.stringify(S)};
@@ -5208,9 +5209,19 @@ function ntPintar(){
 function ntTick(){
  if(!ntGestor)return;
  ntGestor.revisar().then(()=>{try{ntGestor.resolverAsistencia({subjects:S.subjects})}catch(e){}}).catch(()=>{});
+ ntProgramar();
+}
+/* Registra en el sistema (alarmas de Android) lo que haya cambiado. Se llama al guardar cualquier dato (ntProgPronto, con una espera mínima para juntar
+   cambios seguidos), al ocultar la app y cada 30 s. Antes solo corría el temporizador de 30 s: si la persona guardaba un recordatorio y cerraba la app
+   desde recientes antes de que corriera, la alarma nunca llegaba a registrarse y el aviso «aparecía» al volver a abrir. */
+function ntProgramar(){
+ if(!ntGestor)return;
  const f=S.updatedAt+'|'+JSON.stringify(S.settings.notif||{});
  if(f!==ntFirma){ntFirma=f;ntGestor.programar().catch(()=>{});ntAgendaWeb()}
 }
+let ntDeb=0;
+function ntProgPronto(){clearTimeout(ntDeb);ntDeb=setTimeout(()=>{ntDeb=0;try{ntProgramar()}catch(e){}},250)}
+function ntProgAhora(){if(ntDeb){clearTimeout(ntDeb);ntDeb=0}try{ntProgramar()}catch(e){}}
 /* Web: copia de la agenda de las próximas 48 h para el Service Worker (sincronización periódica en segundo plano, solo donde el navegador la ofrezca). */
 function ntAgendaWeb(){
  if(!ntPlat||!ntPlat.compartirAgenda)return;
@@ -5393,7 +5404,7 @@ function ntPantalla(){
  <h3>Permisos del dispositivo</h3>
  <div class="card ntdim2">
   <div class="ntb"><div class="ntrow"><span class="ti sm t-green">${NT_IC.permiso}</span><div class="nt-t"><b>Notificaciones del sistema <span class="ntbadge ${pi.c}" id="ntBadge">${esc(pi.b)}</span></b><span id="ntEst" role="status">${esc(pi.t)}</span></div></div>
-  <div class="ntopt">${ntPermiso==='pendiente'&&ntPlat&&ntPlat.capacidades.sistema?`<button type="button" class="btn sm pri" data-ntperm>Permitir notificaciones</button>`:''}<button type="button" class="btn sm" data-ntprueba>Enviar notificación de prueba</button><span class="hint" id="ntPruebaMsg" role="status"></span></div>
+  <div class="ntopt">${ntPermiso==='pendiente'&&ntPlat&&ntPlat.capacidades.sistema?`<button type="button" class="btn sm pri" data-ntperm>Permitir notificaciones</button>`:''}<button type="button" class="btn sm" data-ntprueba>Enviar notificación de prueba</button>${ntPlat&&ntPlat.diagnostico?'<button type="button" class="btn sm" data-ntdiag>Ver diagnóstico</button>':''}<span class="hint" id="ntPruebaMsg" role="status"></span></div>
   ${ntPlat&&ntPlat.nombre==='android'&&ntPlat.exactas&&ntExacto&&ntExacto!=='no-soportado'?`<div class="ntopt"><span class="hint" id="ntExactoTxt">Avisos puntuales: ${ntExacto==='concedido'?'activados. Los avisos salen a la hora indicada.':'sin permiso: Android puede retrasar los avisos con el teléfono en reposo (sin garantía de puntualidad).'}</span>${ntExacto==='concedido'?'':'<button type="button" class="btn sm pri" data-ntexact>Permitir avisos puntuales</button>'}</div>`:''}
   <p class="hint ntpl">${esc(ntPlataformaTxt())}</p></div>
  </div>
@@ -5434,6 +5445,18 @@ document.addEventListener('change',e=>{
  ntRefTick();
 });
 function ntRefTick(){ntFirma='';ntTick()}
+/* Android: estado real de los avisos en tres etapas (programada en Android · recibida · publicada en la bandeja). Sin títulos ni datos académicos. */
+async function ntVerDiagnostico(){
+ let d;try{d=await ntPlat.diagnostico()}catch(e){toast('No se pudo leer el diagnóstico.');return}
+ const f=t=>t?new Date(t).toLocaleString('es',{hour12:false}):'—',L=[];
+ L.push('Notificaciones del sistema: '+d.permisoNotificaciones,'Alarmas exactas: '+d.alarmasExactas);
+ L.push('Programadas en Android: '+d.programadas.length);d.programadas.slice(0,8).forEach(p=>L.push('  #'+p.id+' · '+f(p.at)+' · '+(p.exacta?'exacta':'inexacta')));
+ L.push('En la bandeja ahora: '+d.publicadas.length,'Vencidas que ya no están en la bandeja: '+d.vencidasSinBandeja.length+' (salieron y se descartaron, o no llegaron)');
+ d.vencidasSinBandeja.slice(-5).forEach(p=>L.push('  #'+p.id+' · '+f(p.at)));
+ L.push('Últimos eventos:');d.eventos.slice(-12).forEach(e=>{const{t,tipo,...r}=e;L.push('  '+f(t)+' · '+tipo+' '+JSON.stringify(r).slice(0,150))});
+ const txt=L.join('\n');
+ msg('Diagnóstico de avisos','<pre style="white-space:pre-wrap;word-break:break-word;font-size:12px;margin:0;max-height:55vh;overflow:auto">'+esc(txt)+'</pre>',[{t:'Cerrar'},{t:'Copiar',pri:true,fn:async()=>{try{await navigator.clipboard.writeText(txt);toast('Diagnóstico copiado.')}catch(e){toast('No se pudo copiar.')}}}]);
+}
 /* Android: sin el permiso de alarmas exactas, Android puede retrasar un aviso con el teléfono en reposo (medido: ~25 min). Se explica y se ofrece, solo si la persona acepta. */
 function ntDialogoExactas(){
  msg('Avisos puntuales','<p style="margin:0 0 8px">UniTrack necesita un permiso para programar tus recordatorios <b>a la hora exacta</b> que elijas (un examen, una entrega). Sin él, Android puede <b>retrasarlos</b> con el teléfono en reposo.</p><p style="margin:0 0 8px">Android te llevará a su pantalla <b>Alarmas y recordatorios</b>: activa ahí el permiso para UniTrack y vuelve a la app.</p><p style="margin:0">Si no lo permites, los avisos seguirán saliendo, pero sin garantía de puntualidad. No se pide ningún otro permiso ni desactivar el ahorro de batería.</p>',[{t:'Ahora no'},{t:'Permitir avisos puntuales',pri:true,fn:async()=>{try{await ntPlat.pedirExactas()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntGestor.olvidarProgramacion();ntTick()}}]);
@@ -5449,6 +5472,7 @@ function ntOfrecerExactas(primera){
 document.addEventListener('click',e=>{
  const T=e.target.closest?e.target:null;if(!T)return;
  if(T.closest('[data-ntexact]')){ntDialogoExactas();return}
+ if(T.closest('[data-ntdiag]')){ntVerDiagnostico();return}
  if(T.closest('[data-ntnew]')){location.hash='#actividades';setTimeout(()=>openAct(null,{date:todayS()}),150);return}
  if(T.closest('[data-ntperm]')){ntExplicar(async()=>{try{await ntPlat.pedirPermiso()}catch(e){}await ntLeerPermiso();ntRender();ntFirma='';ntTick()});return}
  if(T.closest('[data-ntprueba]')){
@@ -5466,12 +5490,12 @@ function ntEnganchar(){
   sb.estado.suscribir(s=>{if(s.estado==='error')ntGestor.avisar({clave:'sync-error',titulo:'Problema de sincronización',cuerpo:'UniTrack no pudo sincronizar tus datos. Revisa Mi cuenta.',ruta:'#cuenta'});else if(s.estado==='decision')ntGestor.avisar({clave:'sync-decision',titulo:'Hay cambios por revisar',cuerpo:'Dos dispositivos cambiaron lo mismo. Decide qué conservar en Mi cuenta.',ruta:'#cuenta'})})}catch(e){}
 }
 document.addEventListener('unitrack:cloud-ready',ntEnganchar);ntEnganchar();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)ntTick()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ntProgAhora();else ntTick()});document.addEventListener('pagehide',ntProgAhora);
 /* gancho de pruebas (solo lectura): qué avisos existen entre dos instantes con los datos y preferencias actuales */
 window.__nt=Object.freeze({tick:()=>ntTick(),revisar:()=>ntGestor.revisar(),lista:()=>ntGestor.lista(),pendientes:(a,b)=>NT.calcular({subjects:S.subjects,activities:S.activities,periods:S.periods,acad:S.acad,noClass:s=>noClass(s),fmt:m=>fmt(m)},ntPrefs(),a,b).map(n=>({id:n.id,cat:n.cat,cuando:n.cuando,titulo:n.titulo,silenciada:n.silenciada}))});
 setTimeout(()=>{ntLeerPermiso().then(()=>{ntPintar();ntTick();setTimeout(ntOfrecerExactas,1500)})},1200);
 /* app de Android (Capacitor): puente nativo; en la web esto no hace nada */
-try{if(esAndroid){UniTrackAndroid.iniciar(window,{alReanudar:()=>{ntLeerPermiso().then(()=>{ntPintar();ntRender();ntFirma='';if(ntGestor)ntGestor.olvidarProgramacion();ntTick();setTimeout(ntOfrecerExactas,1500)})}});if(ntPlat&&ntPlat.iniciar)ntPlat.iniciar().catch(()=>{})}}catch(e){}
+try{if(esAndroid){UniTrackAndroid.iniciar(window,{alRecibir:id=>{try{ntPlat.registrar&&ntPlat.registrar('recibida',{id})}catch(e){}},alReanudar:()=>{ntLeerPermiso().then(()=>{try{ntPlat.registrar&&ntPlat.registrar('reanudar',{notif:ntPermiso,exactas:ntExacto})}catch(e){}ntPintar();ntRender();ntFirma='';if(ntGestor)ntGestor.olvidarProgramacion();ntTick();setTimeout(ntOfrecerExactas,1500)})}});if(ntPlat&&ntPlat.iniciar)ntPlat.iniciar().catch(()=>{})}}catch(e){}
 try{if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.tipo==='unitrack-ir'&&typeof e.data.ruta==='string'&&/^#[a-z]+$/.test(e.data.ruta))location.hash=e.data.ruta})}catch(e){}
 {const v0=VIEWS.configuracion;VIEWS.configuracion=()=>{v0();try{thMount()}catch(e){}const cs=[...$('v-configuracion').querySelectorAll('#v-configuracion > .card, #v-configuracion .cfg > .card')];const idx=[];
  cs.forEach((c,i)=>{const h=c.querySelector('h2');if(!h)return;const n=h.textContent.trim(),k=CFG_IC[n];if(!c.id)c.id='cfgc'+i;if(k){h.insertAdjacentHTML('afterbegin',`<span class="ti sm t-${CFG_COL[n]||'blue'}">${ic(k)}</span>`);h.classList.add('h2i')}idx.push([c.id,n,k])});
