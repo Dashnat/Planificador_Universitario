@@ -129,3 +129,15 @@ Es una herramienta de revisión, no forma parte de la prueba. Recorrió 20 palet
 ### Colores personalizados: lo que se prueba y lo que no
 
 Los siete colores editables aceptan cualquier valor. Hay seis casos **representativos** (amarillo sobre blanco, rojo puro sobre oscuro, azul claro en tonos medios, todo blanco, todo negro, verde neón sobre claro) que comprueban los pares que `deriveTheme()` ajusta por construcción. Esto **no demuestra** que cualquier combinación cumpla. Límites medidos: con un texto y un fondo casi iguales elegidos por la persona, el contraste es bajo (el selector ya avisa desde la Fase 1 y la prueba lo detecta); y con algunos valores el acento sobre el acento suave llega a 4.30–4.46 y el botón blanco de la portada a 3.95 (portada completamente blanca).
+
+## 3. Tokens añadidos en la Fase 3 (`<style id="fase3css">`)
+
+No forman parte de `fase2tokens` (esa prueba sigue exigiendo exactamente su conjunto). Detalle y criterios en `docs/FASE3-SISTEMA-VISUAL.md`; los vigila `tests/temas/node/test_fase3_sistema_visual.mjs`, que también se ejecuta con `npm run test:contraste` (ahora 83 pruebas).
+
+| Token | Valor | Para qué |
+|---|---|---|
+| `--fs-2xs … --fs-3xl` | 11, 12, 13, 14, 15, 16, 18, 20, 24 px | escala tipográfica |
+| `--shadow-3` | sombra de superposición | diálogos, asistente, ventana de cuenta |
+| `--disabled-bg` / `--disabled-text` / `--disabled-border` | `color-mix` de `--ink` (6 % / 58 % / 24 %) sobre `--panel` | estado deshabilitado; texto ≥ 3:1 en las 20 paletas |
+
+Los tres de «deshabilitado» no son colores nuevos: se calculan a partir de las variables que `deriveTheme()` ya escribe, así que siguen al tema activo y a los siete colores editables.
