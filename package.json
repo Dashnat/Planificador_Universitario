@@ -8,7 +8,7 @@
     "android:sync": "node scripts/android/construir-web.mjs && npx cap sync android",
     "android:apk": "node scripts/android/compilar-apk.mjs",
     "android:abrir": "npx cap open android",
-    "test:contraste": "node --test tests/temas/node/test_contraste_temas.mjs tests/temas/node/test_tokens_alias.mjs tests/temas/node/test_reglas_recuperacion.mjs tests/temas/node/test_fase3_sistema_visual.mjs"
+    "test:contraste": "node --test tests/temas/node/test_contraste_temas.mjs tests/temas/node/test_tokens_alias.mjs tests/temas/node/test_reglas_recuperacion.mjs tests/temas/node/test_fase3_sistema_visual.mjs tests/temas/node/test_fase4_botones.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",

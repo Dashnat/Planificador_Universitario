@@ -359,7 +359,7 @@ legend{font-size:var(--fs-sm);font-weight:600;padding:0 6px}
    <div class="warn" id="fWarn" hidden></div>
   </fieldset>
  </div>
- <div class="dlg-f"><button type="button" class="btn" data-close>Cancelar</button><button type="submit" class="btn pri" id="fSave">Guardar</button></div>
+ <div class="dlg-f"><button type="button" class="btn ghost" data-close>Cancelar</button><button type="submit" class="btn pri" id="fSave">Guardar</button></div>
 </form></dialog>
 
 <dialog id="dInfo"><div class="dlg">
@@ -410,7 +410,7 @@ legend{font-size:var(--fs-sm);font-weight:600;padding:0 6px}
   <p class="err" id="aErr" hidden></p>
   <div class="warn" id="aWarn" hidden></div>
  </div>
- <div class="dlg-f"><button type="button" class="btn danger sp" id="aDel" hidden>Eliminar</button><button type="button" class="btn" data-close>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
+ <div class="dlg-f"><button type="button" class="btn danger sp" id="aDel" hidden>Eliminar</button><button type="button" class="btn ghost" data-close>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
 </form></dialog>
 
 <dialog id="dPer"><form class="dlg" id="pForm" novalidate>
@@ -419,7 +419,7 @@ legend{font-size:var(--fs-sm);font-weight:600;padding:0 6px}
  <div class="dlg-f" id="pFoot"></div>
 </form></dialog>
 
-<dialog id="dMsg"><div class="dlg">
+<dialog id="dMsg" aria-labelledby="mTitle"><div class="dlg">
  <div class="dlg-h"><h2 id="mTitle"></h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
  <div class="dlg-b" id="mBody"></div>
  <div class="dlg-f" id="mFoot"></div>
@@ -432,7 +432,7 @@ legend{font-size:var(--fs-sm);font-weight:600;padding:0 6px}
  <div class="dp-top"><button type="button" id="dpPrev" aria-label="Mes anterior">‹</button><select id="dpM" aria-label="Mes"></select><select id="dpY" aria-label="Año"></select><button type="button" id="dpNext" aria-label="Mes siguiente">›</button></div>
  <div class="dp-grid" id="dpGrid"></div>
  <div class="dp-sum" id="dpSum"></div>
- <div class="dlg-f"><button type="button" class="btn sp" id="dpToday">Hoy</button><button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="dpOk">Aplicar</button></div>
+ <div class="dlg-f"><button type="button" class="btn sp" id="dpToday">Hoy</button><button type="button" class="btn ghost" data-close>Cancelar</button><button type="button" class="btn pri" id="dpOk">Aplicar</button></div>
 </div></dialog>
 <dialog id="dTime" class="nar"><div class="dlg">
  <div class="dlg-h"><h2 id="tpTitle">Elegir hora</h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
@@ -440,7 +440,7 @@ legend{font-size:var(--fs-sm);font-weight:600;padding:0 6px}
  <div class="tp-fmt"><div class="seg" role="group" aria-label="Formato de hora"><button type="button" data-tf="1">12 h</button><button type="button" data-tf="0">24 h</button></div></div>
  <div class="tp-cols"><div class="tp-col" id="tpH" aria-label="Hora"></div><div class="tp-col" id="tpM" aria-label="Minutos"></div><div class="tp-col" id="tpA" aria-label="AM o PM"></div></div>
  <div class="tp-msg" id="tpMsg"></div>
- <div class="dlg-f"><button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="tpOk">Aplicar</button></div>
+ <div class="dlg-f"><button type="button" class="btn ghost" data-close>Cancelar</button><button type="button" class="btn pri" id="tpOk">Aplicar</button></div>
 </div></dialog>
 
 <dialog id="dAe"><form class="dlg" id="aeForm" novalidate>
@@ -452,7 +452,7 @@ legend{font-size:var(--fs-sm);font-weight:600;padding:0 6px}
   <p class="hint" id="aeDup" hidden></p>
   <p class="err" id="aeErr" hidden></p>
  </div>
- <div class="dlg-f"><button type="button" class="btn danger sp" id="aeDel" hidden>Eliminar</button><button type="button" class="btn" data-close>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
+ <div class="dlg-f"><button type="button" class="btn danger sp" id="aeDel" hidden>Eliminar</button><button type="button" class="btn ghost" data-close>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
 </form></dialog>
 <dialog id="dAi" class="wide"><div class="dlg">
  <div class="dlg-h"><h2>Importar calendario académico</h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
@@ -2344,7 +2344,7 @@ function openAi(prev){
  <label>Texto del calendario<textarea id="aiText" class="big" placeholder="Ej.: Inicio de clases: 12 de enero de 2027&#10;Primer acumulado: del 22 al 26 de febrero&#10;Pago de cuota: 5 de febrero"></textarea></label>
  <div class="row"><label>O subir un archivo (PDF o texto)<input type="file" id="aiFile" accept=".pdf,.txt,.csv,application/pdf,text/plain"></label><label>Año si el texto no lo indica<select id="aiYear">${Array.from({length:12},(_,i)=>cy-3+i).map(y=>`<option${y===cy?' selected':''}>${y}</option>`).join('')}</select></label></div>
  <p class="hint" id="aiNote"></p>`;
- $('aiFoot').innerHTML='<button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="aiGo">Detectar fechas</button>';
+ $('aiFoot').innerHTML='<button type="button" class="btn ghost" data-close>Cancelar</button><button type="button" class="btn pri" id="aiGo">Detectar fechas</button>';
  $('aiFoot').querySelector('[data-close]').onclick=()=>$('dAi').close();
  $('aiFile').onchange=readAiFile;$('aiGo').onclick=aiDetect;
  $('dAi').showModal();$('aiText').value=ai.text;$('aiText').focus();
@@ -2637,7 +2637,7 @@ function aiReview(){
  ${ai.groups&&ai.groups.length>1?`<label>Importar<select id="aiGrp"><option value="">Todos los períodos</option>${ai.groups.map(g=>`<option value="${esc(g)}"${g===ai.grp?' selected':''}>${esc(g)}</option>`).join('')}</select></label>`:''}
  <ul class="rvl">${vis.map(([x,i])=>`<li class="${x.inc?'':'off'}"><label class="cb44"><input type="checkbox" data-i="${i}"${x.inc?' checked':''} aria-label="Incluir ${esc(x.title)}"></label><div><span class="t">${esc(x.title)}</span><div class="m"><span>${esc(acRange(x))}</span><select data-t="${i}" aria-label="Tipo">${Object.entries(ACT).map(([k,v])=>`<option value="${k}"${k===x.type?' selected':''}>${v[0]}</option>`).join('')}</select>${x.note&&!ai.grp?`<span>${esc(x.note)}</span>`:''}</div></div></li>`).join('')}</ul>
  ${pp.length?`<label class="chk" style="margin-top:10px"><input type="checkbox" id="aiPer" checked> Crear también ${pp.length===1?'el período':'los '+pp.length+' períodos'}: ${pp.map(q=>`«${esc(q.name)}» (${esc(medDate(q.start))} – ${esc(medDate(q.end))})`).join(', ')}</label>`:''}`;
- $('aiFoot').innerHTML=`<button type="button" class="btn sp" id="aiBack">Atrás</button><button type="button" class="btn" data-close>Cancelar</button><button type="button" class="btn pri" id="aiSave"${cnt?'':' disabled'}>Guardar ${pl(cnt,'fecha','fechas')}</button>`;
+ $('aiFoot').innerHTML=`<button type="button" class="btn sp" id="aiBack">Atrás</button><button type="button" class="btn ghost" data-close>Cancelar</button><button type="button" class="btn pri" id="aiSave"${cnt?'':' disabled'}>Guardar ${pl(cnt,'fecha','fechas')}</button>`;
  $('aiFoot').querySelector('[data-close]').onclick=()=>$('dAi').close();
  $('aiBack').onclick=()=>openAi(ai.text);
  if($('aiGrp'))$('aiGrp').onchange=e=>{ai.grp=e.target.value;ai.items.forEach(x=>x.inc=!x.dup&&(!ai.grp||x.note===ai.grp));aiReview()};
@@ -3056,7 +3056,18 @@ function openPen(code){
  $('pnQuit').onclick=()=>{$('dPen').close();penQuitarConfirm(s.code)};
  $('dPen').showModal();
 }
-function penToggle(code){const P=S.pensum,i=P.passed.indexOf(code);if(i>=0){P.passed.splice(i,1);P.conv=(P.conv||[]).filter(c=>c!==code);if(P.lit)delete P.lit[code]}else{P.passed.push(code);P.plan=(P.plan||[]).filter(c=>c!==code);P.fail=(P.fail||[]).filter(c=>c!==code)}S.updatedAt=Date.now();persist();render();push()}
+function penToggle(code){const P=S.pensum,i=P.passed.indexOf(code);let nota='';if(i>=0){/* Fase 4: desmarcar una aprobada con calificación guardada la borra; se ofrece «Deshacer» en vez de pedir confirmación */nota=P.lit&&P.lit[code]?P.lit[code]:'';if(nota)snapshot();P.passed.splice(i,1);P.conv=(P.conv||[]).filter(c=>c!==code);if(P.lit)delete P.lit[code]}else{P.passed.push(code);P.plan=(P.plan||[]).filter(c=>c!==code);P.fail=(P.fail||[]).filter(c=>c!==code)}S.updatedAt=Date.now();persist();render();push();if(nota){const q=P.subjects.find(x=>x.code===code);toast('Desmarcaste «'+(q?q.name:code)+'». Se quitó su calificación ('+nota+').',true)}}
+/* Fase 4 (corrección): quitar la nota final desde el selector ofrece «Deshacer» dirigido. Solo restaura esa nota y solo si sigue siendo seguro:
+   mismo pensum, la materia sigue aprobada y no hay una nota nueva. Si no, no toca nada y lo dice. */
+function penNotaAviso(code,nota){
+ const P0=S.pensum,huella=JSON.stringify([P0.name,P0.lib&&P0.lib.p]),q=P0.subjects.find(x=>x.code===code),nm=q?q.name:code;
+ toast('Quitaste la nota de «'+nm+'» ('+nota+').',()=>{
+  const P=S.pensum;
+  if(!P||JSON.stringify([P.name,P.lib&&P.lib.p])!==huella||!P.passed.includes(code)){toast('No se restauró la nota: tu pensum o esa materia cambió.');return}
+  if((P.lit||{})[code]){toast('No se restauró la nota: ya hay otra nota guardada para «'+nm+'».');return}
+  P.lit=P.lit||{};P.lit[code]=nota;S.updatedAt=Date.now();persist();render();push();toast('Se restauró la nota de «'+nm+'» ('+nota+').');
+ });
+}
 function penMark(code,kind){
  const P=S.pensum;P.conv=P.conv||[];P.plan=P.plan||[];P.fail=P.fail||[];
  if(kind==='fail'){const i=P.fail.indexOf(code);if(i>=0)P.fail.splice(i,1);else P.fail.push(code)}
@@ -3082,7 +3093,7 @@ $('v-pensum').addEventListener('click',e=>{
  else if(D.pf){penF=D.pf;render()}
  else if(D.pen)openPen(D.pen);
 });
-$('v-pensum').addEventListener('change',e=>{if(e.target.dataset.plit){const P=S.pensum;P.lit=P.lit||{};if(e.target.value)P.lit[e.target.dataset.plit]=e.target.value;else delete P.lit[e.target.dataset.plit];S.updatedAt=Date.now();persist();render();push();return}if(e.target.dataset.pass)penToggle(e.target.dataset.pass);else if(e.target.id==='penLoad'){S.settings.load=Math.max(0,Math.min(60,Math.round(+e.target.value||0)));S.updatedAt=Date.now();persist();render();push()}});
+$('v-pensum').addEventListener('change',e=>{if(e.target.dataset.plit){const P=S.pensum,code=e.target.dataset.plit;P.lit=P.lit||{};const antes=P.lit[code]||'';if(e.target.value)P.lit[code]=e.target.value;else delete P.lit[code];S.updatedAt=Date.now();persist();render();push();if(!e.target.value&&antes)penNotaAviso(code,antes);return}if(e.target.dataset.pass)penToggle(e.target.dataset.pass);else if(e.target.id==='penLoad'){S.settings.load=Math.max(0,Math.min(60,Math.round(+e.target.value||0)));S.updatedAt=Date.now();persist();render();push()}});
 $('v-pensum').addEventListener('input',e=>{if(e.target.id==='penQ'){penQ=e.target.value;penGrid()}});
 $('penFile').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -3182,7 +3193,7 @@ function penQuitarConfirm(code){
  const dh=dep.directas.length||dep.indirectas.length?`<p style="margin:10px 0 0"><b>Materias que dependen de ella:</b></p><p class="muted" style="margin:4px 0 0;font-size:13.5px">${dep.directas.length?'Directas: '+nm(dep.directas)+'.':''}${dep.indirectas.length?' También, más adelante en la cadena: '+nm(dep.indirectas)+'.':''} Dejarán de exigirla.</p>`:'<p class="muted" style="margin:10px 0 0;font-size:13.5px">Ninguna otra materia de tu plan la pide como requisito.</p>';
  const av=g.state==='passed'?`<p style="margin:10px 0 0;font-size:13.5px">Está marcada como <b>aprobada</b>: tu avance se conserva, pero ya no contará en los créditos de tu plan.</p>`:'';
  const rg=reg?`<p class="muted" style="margin:6px 0 0;font-size:13.5px">Tienes ${pl(reg,'materia','materias')} en tus períodos con este código: sus notas y su asistencia no se tocan.</p>`:'';
- msg('¿Estás seguro de que deseas quitar esta asignatura?',`<p style="margin:0 0 10px">Esta modificación puede afectar la cantidad de créditos de tu período, el progreso de tu pensum y los prerrequisitos de otras asignaturas. La materia dejará de formar parte de tu plan actual, pero podrás recuperarla agregándola nuevamente o restaurando el pensum original.</p>
+ msg('Quitar asignatura',`<p style="margin:0 0 10px">Se quitará «${esc(s.name)}» de tu plan actual. Esto puede cambiar los créditos de tu período, el progreso de tu pensum y los prerrequisitos de otras asignaturas. Podrás recuperarla agregándola de nuevo o restaurando el pensum original.</p>
  <ul class="sl"><li><span>Nombre</span><b>${esc(s.name)}</b></li><li><span>Código</span><b>${s.syn?'—':esc(s.code)}</b></li><li><span>Créditos</span><b>${s.cr}</b></li><li><span>Período</span><b>${s.period}</b></li></ul>${dh}${av}${rg}`,
  [{t:'Cancelar'},{t:'Quitar asignatura',danger:true,fn:()=>edAplicar(PPL.quitar(edBase(),S.pensum.mod,code),'Quitaste «'+s.name+'» de tu plan. Tu avance, tus notas y tu asistencia se conservan.')}]);
 }
@@ -3996,7 +4007,7 @@ VIEWS.periodos=()=>{
    <div class="meta">${esc(TYPES[p.type])} · Año académico ${esc(p.year||'—')}<br>${esc(medDate(p.start))} → ${esc(medDate(p.end))} · ${pl(Math.ceil(tot/7),'semana','semanas')}</div>
    ${p.desc?`<div class="meta" style="color:var(--ink2)">${esc(p.desc)}</div>`:''}
    <div class="nums"><span><b>${ns}</b> ${ns===1?'materia':'materias'}</span><span><b>${credOf(subsOf(p.id))}</b> créd.</span><span><b>${+hoursOf(subsOf(p.id)).toFixed(1)}</b> h/sem</span><span><b>${na}</b> ${na===1?'actividad':'actividades'}</span>${cs?`<span class="tag">${pl(cs,'conflicto','conflictos')}</span>`:''}</div>
-   <div class="acts"><button class="btn sm${p.id===S.currentPeriodId?'':' pri'}" data-open="${esc(p.id)}">${p.id===S.currentPeriodId?'Ver horario':'Seleccionar'}</button><button class="btn sm" data-edit="${esc(p.id)}">Editar</button><button class="btn sm" data-dup="${esc(p.id)}">Duplicar</button><button class="btn sm danger" data-del="${esc(p.id)}">Eliminar</button></div></div>`}).join('')}</div></div>`;
+   <div class="acts"><button class="btn sm" data-open="${esc(p.id)}">${p.id===S.currentPeriodId?'Ver horario':'Seleccionar'}</button><button class="btn sm ghost" data-edit="${esc(p.id)}">Editar</button><button class="btn sm ghost" data-dup="${esc(p.id)}">Duplicar</button><button class="btn sm danger" data-del="${esc(p.id)}">Eliminar</button></div></div>`}).join('')}</div></div>`;
  });
  if(S.trash.length)h+=`<div class="pgrp"><h2>Papelera <span class="muted" style="font-weight:500">${S.trash.length}</span></h2><div class="card trash"><ul>${S.trash.map(t=>`<li><span><b>${esc(t.period.name)}</b><br><span class="muted" style="font-size:13px">Eliminado el ${esc(medDate(ds(new Date(t.at))))} · ${pl(t.subjects.length,'materia','materias')}, ${pl(t.activities.length,'actividad','actividades')}</span></span><span style="display:flex;gap:6px"><button class="btn sm pri" data-restore="${esc(t.id)}">Restaurar</button><button class="btn sm danger" data-purge="${esc(t.id)}">Borrar definitivamente</button></span></li>`).join('')}</ul></div></div>`;
  el.innerHTML=h;
@@ -4010,7 +4021,7 @@ $('v-periodos').addEventListener('click',e=>{
  else if(d.dup)openDup(d.dup);
  else if(d.del)deletePeriod(d.del);
  else if(d.restore)restoreTrash(d.restore);
- else if(d.purge){const t=S.trash.find(x=>x.id===d.purge);msg('Borrar definitivamente',`<p style="margin:0">«${esc(t.period.name)}» y su contenido se borrarán sin posibilidad de recuperación (salvo desde una copia de seguridad).</p>`,[{t:'Cancelar'},{t:'Borrar',danger:true,fn:()=>{S.trash=S.trash.filter(x=>x.id!==t.id);commit()}}])}
+ else if(d.purge){const t=S.trash.find(x=>x.id===d.purge);msg('Borrar período definitivamente',`<p style="margin:0">«${esc(t.period.name)}» y su contenido se borrarán sin posibilidad de recuperación (salvo desde una copia de seguridad).</p>`,[{t:'Cancelar'},{t:'Borrar período',danger:true,fn:()=>{S.trash=S.trash.filter(x=>x.id!==t.id);commit()}}])}
 });
 function deletePeriod(id){
  const p=per(id),ns=subsOf(id).length,na=actsOf(id).length;
@@ -4121,7 +4132,7 @@ function openPer(p){
  if(p)v={...p};else{const d=defaultNew();v={...d,desc:'',name:suggestName(d.type,d.start,d.end),year:yearLabel(d.start,d.end)}}
  $('pTitle').textContent=p?'Editar período':'Nuevo período';
  $('pBody').innerHTML=perFieldsHTML(v,'p')+`<label>Descripción (opcional)<textarea id="pDesc" maxlength="500">${esc(v.desc||'')}</textarea></label><p class="err" id="pErr" hidden></p>`;
- $('pFoot').innerHTML='<button type="button" class="btn" data-close>Cancelar</button><button type="submit" class="btn pri">Guardar</button>';
+ $('pFoot').innerHTML='<button type="button" class="btn ghost" data-close>Cancelar</button><button type="submit" class="btn pri">Guardar</button>';
  $('pFoot').querySelector('[data-close]').onclick=()=>$('dPer').close();
  $('pForm').onsubmit=savePer;
  perBuild('p',v);perAuto('p',perEdit);
@@ -4613,7 +4624,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cmpWrap')&&!document.querySelector('dialog[open]'))cmpShow(false)});
 {const mat0=VIEWS.materias;VIEWS.materias=()=>{mat0();if(!S.periods.length)return;
- $('v-materias').insertAdjacentHTML('afterbegin',`<div class="card cmcard"><div><b>Comparador de secciones</b><p class="muted" style="margin:2px 0 0;font-size:14px">Carga las secciones de la selección y te muestro los horarios posibles sin choques.</p></div><button type="button" class="btn pri" data-cmp="open">Abrir comparador</button></div>`)}}
+ $('v-materias').insertAdjacentHTML('afterbegin',`<div class="card cmcard"><div><b>Comparador de secciones</b><p class="muted" style="margin:2px 0 0;font-size:14px">Carga las secciones de la selección y te muestro los horarios posibles sin choques.</p></div><button type="button" class="btn" data-cmp="open">Abrir comparador</button></div>`)}}
 $('v-materias').addEventListener('click',e=>{if(e.target.closest('[data-cmp=open]'))cmpShow(true)});
 
 $('v-materias').addEventListener('input',e=>{if(e.target.id==='mQ'){mf.q=e.target.value;drawMaterias()}});
@@ -4725,7 +4736,7 @@ $('iDup').onclick=()=>{
 };
 $('iDel').onclick=()=>{
  const s=S.subjects.find(o=>o.id===infoId);if(!s)return;
- msg('Eliminar materia',`<p style="margin:0">¿Eliminar «${esc(s.name)}» y sus ${pl(s.sessions.length,'sesión','sesiones')}? Las actividades relacionadas se conservan sin materia.</p>`,[{t:'Cancelar'},{t:'Eliminar',danger:true,fn:()=>{snapshot();S.subjects=S.subjects.filter(o=>o.id!==s.id);S.activities.forEach(a=>{if(a.subjectId===s.id)a.subjectId=''});$('dInfo').close();commit();toast('Materia eliminada.',true)}}]);
+ msg('Eliminar materia',`<p style="margin:0">Se eliminará «${esc(s.name)}» con sus ${pl(s.sessions.length,'sesión','sesiones')}. Las actividades relacionadas se conservan sin materia. Podrás deshacerlo durante unos segundos.</p>`,[{t:'Cancelar'},{t:'Eliminar materia',danger:true,fn:()=>{snapshot();S.subjects=S.subjects.filter(o=>o.id!==s.id);S.activities.forEach(a=>{if(a.subjectId===s.id)a.subjectId=''});$('dInfo').close();commit();toast('Materia eliminada.',true)}}]);
 };
 
 /* ---------- Actividades ---------- */
@@ -4867,10 +4878,10 @@ cfg.addEventListener('click',e=>{
  if(d.a==='exp')saveFile(`Planificador universitario ${todayS()}.json`,JSON.stringify(exportObj(),null,1),'application/json');
  else if(d.a==='imp')$('impFile').click();
  else if(d.a==='bk'){toast(makeBackup('Copia manual')?'Copia de seguridad creada.':'No hay espacio para otra copia en este navegador.');render()}
- else if(d.a==='wipe')msg('Borrar todos los datos','<p style="margin:0">Se borrarán todos los períodos, materias y actividades. El historial de pensums se conserva. Se guardará una copia de seguridad que podrás restaurar desde esta sección.</p>',[{t:'Cancelar'},{t:'Borrar todo',danger:true,fn:()=>{makeBackup('Antes de borrar todo');try{ntGestor.vaciarTodo()}catch(e){}penArchive('Antes de borrar todos los datos');const st=S.settings,hh=S.pensumHist;S=blank();S.pensumHist=hh;S.settings={...st,defaultPeriodId:'',idx:null,idxCr:0};commit();toast('Datos borrados. La copia de seguridad está disponible.')}}]);
+ else if(d.a==='wipe')msg('Borrar todos los datos','<p style="margin:0">Se borrarán todos los períodos, materias y actividades. El historial de pensums se conserva. Se guardará una copia de seguridad que podrás restaurar desde esta sección.</p>',[{t:'Cancelar'},{t:'Borrar todos los datos',danger:true,fn:()=>{makeBackup('Antes de borrar todo');try{ntGestor.vaciarTodo()}catch(e){}penArchive('Antes de borrar todos los datos');const st=S.settings,hh=S.pensumHist;S=blank();S.pensumHist=hh;S.settings={...st,defaultPeriodId:'',idx:null,idxCr:0};commit();toast('Datos borrados. La copia de seguridad está disponible.')}}]);
  else if(d.restore){const bk=getBackups().find(x=>x.id===d.restore);let data=null;try{data=migrate(JSON.parse(bk.data))}catch(er){}
   if(!data){msg('No se pudo restaurar','<p style="margin:0">La copia está dañada.</p>');return}
-  msg('Restaurar copia',`<p style="margin:0">Se reemplazarán los datos actuales por la copia «${esc(bk.label)}». Antes se guardará una copia del estado actual.</p>`,[{t:'Cancelar'},{t:'Restaurar',pri:true,fn:()=>{makeBackup('Antes de restaurar');S=data;pickPeriod(true);commit();toast('Copia restaurada.')}}])}
+  msg('Restaurar copia',`<p style="margin:0">Se reemplazarán los datos actuales por la copia «${esc(bk.label)}». Antes se guardará una copia del estado actual.</p>`,[{t:'Cancelar'},{t:'Restaurar copia',pri:true,fn:()=>{makeBackup('Antes de restaurar');S=data;pickPeriod(true);commit();toast('Copia restaurada.')}}])}
  else if(d.dl){const bk=getBackups().find(x=>x.id===d.dl);const dt=new Date(bk.at);saveFile(`Planificador universitario respaldo ${ds(dt)}.json`,bk.data,'application/json')}
  else if(d.rmb){try{localStorage.setItem(BKEY,JSON.stringify(getBackups().filter(x=>x.id!==d.rmb)))}catch(er){}render()}
 });
@@ -5037,15 +5048,30 @@ async function printSched(){
    Diálogos y avisos
    ========================================================= */
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+/* Fase 4 (corrección): un <dialog> modal vuelve inerte el fondo solo mientras está abierto. Un botón del diálogo lo cierra en su primer clic, así que el
+   segundo clic de un doble clic (detail>1) caía sobre el control de detrás. Se descartan solo esos clics repetidos durante 600 ms tras cerrarse cualquier diálogo;
+   los clics sueltos (detail 1), el teclado y los controles del propio diálogo no se tocan. */
+{let hasta=0;
+ document.addEventListener('close',e=>{if(e.target&&e.target.tagName==='DIALOG')hasta=performance.now()+600},true);
+ document.addEventListener('click',e=>{if(e.detail>1&&performance.now()<hasta){e.stopPropagation();e.preventDefault()}},true)}
 function msg(title,body,buttons){
  if(window.ill){const k=/No se puede importar/.test(title)?'err':/Importar respaldo/.test(title)?'docs':/Respaldo (creado|listo|restaurado)|Copia (creada|guardada|restaurada)/i.test(title)?'ok':'';if(k)body=ill(k)+body}
  $('mTitle').textContent=title;$('mBody').innerHTML=body;$('mFoot').innerHTML='';
- (buttons||[{t:'Entendido',pri:true}]).forEach(b=>{const el=document.createElement('button');el.type='button';el.className='btn'+(b.pri?' pri':'')+(b.danger?' danger':'');el.textContent=b.t;el.onclick=()=>{$('dMsg').close();b.fn&&b.fn()};$('mFoot').appendChild(el)});
+ /* Fase 4: Cancelar primero y la acción a la derecha; «Cancelar»/«Ahora no» van como Ghost cuando hay otra acción; el rojo relleno solo en la confirmación que borra o sobrescribe */
+ const bs=buttons||[{t:'Entendido',pri:true}],risk=bs.some(b=>b.danger),quiet=/^(Cancelar|Ahora no|No importar|Decidir más tarde|No sincronizar aquí)$/;
+ bs.forEach(b=>{const el=document.createElement('button');el.type='button';el.className='btn'+(b.pri?' pri':'')+(b.danger?' danger':'')+(b.ghost||(!b.pri&&!b.danger&&bs.length>1&&quiet.test(b.t))?' ghost':'');el.textContent=b.t;el.onclick=()=>{if(el.disabled)return;el.disabled=true;$('dMsg').close();b.fn&&b.fn()};$('mFoot').appendChild(el)});
+ $('dMsg').setAttribute('role',risk?'alertdialog':'dialog');if(risk)$('dMsg').setAttribute('aria-describedby','mBody');else $('dMsg').removeAttribute('aria-describedby');
  if($('dMsg').open)$('dMsg').close();$('dMsg').showModal();
+ /* en una acción que borra, el foco inicial es la salida segura (Cancelar), no el aspa ni el botón rojo */
+ if(risk){const safe=[...$('mFoot').children].find(x=>!x.classList.contains('danger'));if(safe)safe.focus()}
 }
-let tt;
-function toast(m,undo){$('tMsg').textContent=m;$('tUndo').hidden=!undo;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),undo?7000:3800)}
-$('tUndo').onclick=()=>{if(undoSnap){S=JSON.parse(undoSnap);undoSnap=null;S.updatedAt=Date.now();persist();render();push()}$('toast').classList.remove('on')};
+let tt,undoFn=null;
+/* undo puede ser true (restaura la copia global de snapshot()) o una función (deshacer dirigido: solo revierte lo suyo y comprueba que sigue siendo seguro) */
+function toast(m,undo){undoFn=typeof undo==='function'?undo:null;$('tMsg').textContent=m;$('tUndo').hidden=!undo;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),undo?7000:3800)}
+/* Fase 4: el aviso con «Deshacer» no se cierra mientras el cursor o el foco están sobre él; al soltarlo da 3 s más */
+{const T=$('toast'),hold=()=>clearTimeout(tt),rest=()=>{if(!T.classList.contains('on')||T.matches(':hover')||T.contains(document.activeElement))return;clearTimeout(tt);tt=setTimeout(()=>T.classList.remove('on'),3000)};
+ T.addEventListener('mouseenter',hold);T.addEventListener('focusin',hold);T.addEventListener('mouseleave',rest);T.addEventListener('focusout',()=>setTimeout(rest,0))}
+$('tUndo').onclick=()=>{if($('tUndo').hidden)return;if(undoFn){const f=undoFn;undoFn=null;$('tUndo').hidden=true;$('toast').classList.remove('on');f();return}if(undoSnap){S=JSON.parse(undoSnap);undoSnap=null;S.updatedAt=Date.now();persist();render();push()}$('toast').classList.remove('on')};
 
 /* ---------- datos de ejemplo (relativos a la fecha de hoy) ---------- */
 function makeSample(){
@@ -5600,7 +5626,7 @@ function wzOpen(){
   ${(()=>{if(!H.length)return '';const kb=Math.round(JSON.stringify(S.pensumHist).length/1024);return kb>1024?`<p class="warn" style="margin:10px 0 0">El historial ocupa unos ${(kb/1024).toFixed(1)} MB del almacenamiento del navegador (límite habitual: 5 MB en total). Nunca se borra solo: exporta un respaldo JSON desde Configuración. Si el navegador se llena, la app te avisará que no pudo guardar.</p>`:''})()}
   ${H.length?`<p class="hint" style="margin:10px 0 6px">Cuando cambias de carrera o importas otro pensum, el anterior se guarda aquí con tus materias aprobadas. Puedes restaurarlo cuando quieras.</p><ul class="sl">${H.map(x=>`<li><span><b>${esc(x.name)}</b><br><small class="muted">${esc(x.reason)} · ${esc(fd(x.at))} · ${x.passed}/${x.total} materias · ${x.cr} cr. aprobados</small></span><button type="button" class="btn sm" data-phr="${esc(x.id)}">Restaurar</button></li>`).join('')}</ul>`:''}</details>`)}}
 document.addEventListener('click',e=>{const r=e.target.closest('[data-pmrev]');if(r&&S.pensum){S.pensum.meta=Object.assign({src:'',file:'',at:0,obs:''},S.pensum.meta||{});S.pensum.meta.review=S.pensum.meta.review==='revisado'?'pendiente':'revisado';S.updatedAt=Date.now();commit();return}const b=e.target.closest('[data-phr]');if(!b)return;const x=(S.pensumHist||[]).find(y=>y.id===b.dataset.phr);if(!x)return;
- msg('Restaurar pensum',`<p style="margin:0 0 8px">Vuelvo a <b>${esc(x.name)}</b> con tus ${x.passed} materias aprobadas de entonces.</p><p style="margin:0" class="muted">Tu pensum actual no se pierde: queda guardado en el historial y se crea un respaldo.</p>`,[{t:'Cancelar'},{t:'Restaurar',pri:true,fn:()=>{makeBackup('Antes de restaurar un pensum',true);snapshot();penArchive('Antes de restaurar otra versión');S.pensum=JSON.parse(JSON.stringify(x.snap));if(S.pensum.lib)S.settings.lib={c:S.pensum.lib.c,p:S.pensum.lib.p};{const cc=LIB.career(S.settings.lib&&S.settings.lib.c);if(S.pensum.lib&&cc)S.settings.career=cc.name;else if(x.career&&!cc)S.settings.career=x.career}S.updatedAt=Date.now();commit();acadNube();toast('Pensum restaurado.',true)}}])});
+ msg('Restaurar pensum',`<p style="margin:0 0 8px">Vuelvo a <b>${esc(x.name)}</b> con tus ${x.passed} materias aprobadas de entonces.</p><p style="margin:0" class="muted">Tu pensum actual no se pierde: queda guardado en el historial y se crea un respaldo.</p>`,[{t:'Cancelar'},{t:'Restaurar pensum',pri:true,fn:()=>{makeBackup('Antes de restaurar un pensum',true);snapshot();penArchive('Antes de restaurar otra versión');S.pensum=JSON.parse(JSON.stringify(x.snap));if(S.pensum.lib)S.settings.lib={c:S.pensum.lib.c,p:S.pensum.lib.p};{const cc=LIB.career(S.settings.lib&&S.settings.lib.c);if(S.pensum.lib&&cc)S.settings.career=cc.name;else if(x.career&&!cc)S.settings.career=x.career}S.updatedAt=Date.now();commit();acadNube();toast('Pensum restaurado.',true)}}])});
 /* --- MODO PRUEBA (temporal, se quitará al final): abre la bienvenida como primera vez sin tocar tus datos --- */
 function wzTestExit(){
  const b=$('wzTestBar');if(b)b.remove();wzClose();
@@ -6638,6 +6664,30 @@ input[type=checkbox]:not([role=switch]),input[type=radio]{width:24px;height:24px
 .cb44 input{margin:0}
 input[type=range]{min-height:var(--tap-target-dense)}
 }
+</style>
+<style id="fase4css">
+/* Fase 4 · Botones. Cuatro variantes sobre el mismo .btn (no hay un segundo sistema):
+   Principal = .btn.pri · Secundario = .btn · Ghost = .btn.ghost · Destructivo = .btn.danger
+   Los modificadores .sm .ib .ol .sp se conservan. Solo usa variables del tema: acompaña a las 20 paletas y a los 7 colores editables. */
+.btn{transition:background var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),transform var(--dur-press) var(--ease-out)}
+.btn:not(:disabled):not([aria-busy=true]):active{transform:scale(.97)}
+.btn:not(.pri):not(.danger):not(.ghost):not(.ol):not(:disabled):active{background:var(--line)}
+.btn.ghost:not(:disabled){background:transparent;border-color:transparent;color:var(--ink2)}
+.btn.ghost:not(:disabled):hover{background:var(--soft);color:var(--ink)}
+.btn.ghost:not(:disabled):active{background:var(--line);color:var(--ink)}
+.btn.ghost:disabled,.btn.ghost:disabled:hover{background:transparent;border-color:transparent}
+.btn.danger:not(:disabled){border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
+.btn.danger:not(:disabled):active{background:var(--red-l);border-color:var(--red)}
+/* confirmación final de una acción que borra o sobrescribe: único sitio donde el rojo va relleno (--red ya se ajusta a 4.5:1 contra el panel) */
+#mFoot .btn.danger:not(:disabled){background:var(--red);border-color:var(--red);color:var(--panel)}
+#mFoot .btn.danger:not(:disabled):hover,#mFoot .btn.danger:not(:disabled):active{background:color-mix(in srgb,var(--red) 86%,var(--ink));border-color:transparent;color:var(--panel)}
+/* «Deshacer» del aviso: mismo trato que un botón (resalte, pulsación, foco legible sobre el fondo fijo del aviso, área táctil) */
+.toast button{transition:background var(--dur-fast) var(--ease-out),transform var(--dur-press) var(--ease-out)}
+.toast button:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
+.toast button:active{transform:scale(.97)}
+html body .toast button:focus-visible{outline-color:currentColor}
+@media(pointer:coarse),(max-width:700px){.toast button{display:inline-flex;align-items:center;min-height:var(--tap-target);padding-inline:var(--space-3);margin-block:calc(var(--space-2) * -1)}}
+@media(prefers-reduced-motion:reduce){.btn:not(:disabled):active,.toast button:active{transform:none}}
 </style>
 </body>
 </html>

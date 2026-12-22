@@ -232,10 +232,12 @@ class EditarMiPensum(unittest.TestCase):
         s.page.click('[data-edq="ARQ-601"]')
         s.page.wait_for_selector('#dMsg[open]')
         t = s.page.inner_text('#mTitle') + s.page.inner_text('#mBody')
-        for frag in ('¿Estás seguro de que deseas quitar esta asignatura?', 'Esta modificación puede afectar la cantidad de créditos de tu período',
-                     'podrás recuperarla agregándola nuevamente o restaurando el pensum original', 'Diseño I', 'ARQ-601', 'Materias que dependen de ella', 'Diseño II',
+        # Fase 4: el título dice la acción concreta (verbo + sustantivo) y el cuerpo nombra lo que se quita; ya no hay «¿Estás seguro…?»
+        for frag in ('Quitar asignatura', 'Se quitará «Diseño I» de tu plan actual', 'Esto puede cambiar los créditos de tu período',
+                     'Podrás recuperarla agregándola de nuevo o restaurando el pensum original', 'Diseño I', 'ARQ-601', 'Materias que dependen de ella', 'Diseño II',
                      'aprobada'):
             self.assertIn(frag, t)
+        self.assertNotIn('¿Estás seguro', t)
         self.cancelar(s)
         self.assertEqual(s.estado()['pensum'], antes['pensum'], 'cancelar no hace nada')
         s.page.click('[data-edq="ARQ-601"]')
