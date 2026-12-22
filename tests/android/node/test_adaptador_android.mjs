@@ -167,7 +167,7 @@ test('recordatorio personalizado: exposición el viernes 10:00 con aviso el juev
   await g.programar();
   const pr = p.programadas();
   assert.equal(pr.length, 1); assert.equal(pr[0].cuando, L(2027, 3, 4, 18, 0));
-  assert.match(pr[0].title, /Exposición de Física/); assert.equal(pr[0].ruta, '#actividades');
+  assert.equal(pr[0].title, 'UniTrack · Exposición'); assert.match(pr[0].body, /Exposición de Física/); assert.equal(pr[0].ruta, '#actividades');
 });
 
 test('sin recordatorio propio no se programa nada para actividades; completar o eliminar cancela; mover la actividad no cambia la fecha del aviso', async () => {

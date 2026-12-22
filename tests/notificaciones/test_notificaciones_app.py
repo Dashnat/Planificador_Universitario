@@ -204,7 +204,7 @@ class NotificacionesApp(unittest.TestCase):
         self.assertEqual(len(s.page.evaluate('window.__nt.lista()')), 1, 'pero el aviso queda en el centro')
         self.assertEqual(s.page.inner_text('#ntN'), '1')
         s.page.click('#ntBell')
-        self.assertIn('Clase en 15 min', s.page.inner_text('#ntB'))
+        self.assertIn('Tu clase comienza en 15 minutos', s.page.inner_text('#ntB'))
 
     def test_permiso_pendiente_ofrece_permitir_y_solo_pide_tras_la_explicacion(self):
         s = self.abrir(semilla(activa()), permiso=None, respuesta='granted')
@@ -357,7 +357,7 @@ class NotificacionesApp(unittest.TestCase):
         self.assertEqual(len(s.page.evaluate('window.__nt.lista()')), 0, 'a las 9:44 todavía no')
         self.tick(s, hora(9, 46))
         self.assertEqual(len(self.avisos(s)), 1)
-        self.assertIn('15 min', self.avisos(s)[0]['titulo'])
+        self.assertEqual(self.avisos(s)[0]['titulo'], 'UniTrack · Clase'); self.assertIn('15 minutos', self.avisos(s)[0]['body'])
         self.assertIn('Cálculo I', self.avisos(s)[0]['body'])
         self.tick(s, hora(9, 50))
         self.tick(s, hora(9, 55))
@@ -436,7 +436,7 @@ class NotificacionesApp(unittest.TestCase):
         self.tick(s, hora(6, 31))
         lista = s.page.evaluate('window.__nt.lista()')
         self.assertEqual(len(lista), 1)
-        self.assertIn('Hoy tienes 1 clase', lista[0]['titulo'])
+        self.assertIn('Hoy tienes 1 clase', lista[0]['cuerpo'])
         self.assertIn('Cálculo I', lista[0]['cuerpo'])
         martes = self.abrir(semilla(pref), permiso='granted', reloj=hora(6, 0, (2027, 3, 2)))
         self.tick(martes, hora(6, 31, (2027, 3, 2)))
@@ -488,7 +488,7 @@ class NotificacionesApp(unittest.TestCase):
         # y sale en ese momento
         self.tick(s, hora(18, 1, (2027, 3, 4)))
         self.assertEqual(len(s.page.evaluate('window.__nt.lista()')), 1)
-        self.assertIn('Exposición de Física', s.page.evaluate('window.__nt.lista()')[0]['titulo'])
+        self.assertIn('Exposición de Física', s.page.evaluate('window.__nt.lista()')[0]['cuerpo'])
 
     def test_actividad_sin_activar_recordarme_no_guarda_recordatorios(self):
         s = self.abrir(semilla(activa(cat={'clases': False})), permiso='granted', reloj=hora(8, 0, (2027, 3, 2)))

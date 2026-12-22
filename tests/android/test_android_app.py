@@ -124,7 +124,7 @@ class AndroidApp(unittest.TestCase):
         s = self.abrir(semilla(activa()))
         self.assertTrue(s.page.evaluate("document.documentElement.classList.contains('app-android')"))
         self.assertTrue(s.page.evaluate('UniTrackAndroid.esNativo(window)'))
-        self.assertEqual(set(self.cap(s)['listeners']), {'App:backButton', 'App:resume', 'LocalNotifications:localNotificationActionPerformed'})
+        self.assertEqual(set(self.cap(s)['listeners']), {'App:backButton', 'App:resume', 'LocalNotifications:localNotificationActionPerformed', 'LocalNotifications:localNotificationReceived'})
 
     # ================= notificaciones nativas =================
     def test_las_notificaciones_activas_se_programan_en_el_plugin_sin_pedir_permisos_ni_ajustes(self):
@@ -235,6 +235,67 @@ class AndroidApp(unittest.TestCase):
         self.assertIn('sin permiso', s.page.inner_text('#ntExactoTxt'))
         self.assertEqual(s.page.locator('[data-ntexact]').count(), 1)
 
+    def _guardar_recordatorio(self, s, nombre='Exposición de Física', fecha='2027-03-05', aviso=('2027-03-04', '18:00')):
+        p = s.page
+        p.evaluate("location.hash = '#actividades'")
+        p.wait_for_selector('#v-actividades')
+        p.evaluate("([f]) => openAct(null, { date: f })", [fecha])
+        p.fill('#aName', nombre); p.select_option('#aCat', 'exposicion'); p.uncheck('#aAll')
+        p.evaluate("setP('aStart','10:00');setP('aStop','11:00');actCheck()")
+        p.check('#aRemOn')
+        fila = p.locator('#aRemRows [data-arr]').nth(0)
+        fila.locator('input[type=date]').fill(aviso[0]); fila.locator('input[type=time]').fill(aviso[1])
+        p.click('#aForm button[type=submit]')
+
+    def test_guardar_un_recordatorio_lo_programa_en_android_enseguida_sin_esperar_al_ciclo_de_30_s(self):
+        """Causa raíz del «no llega con la app cerrada»: antes solo un temporizador de 30 s registraba la alarma; si la app se cerraba antes, nunca se registraba."""
+        s = self.abrir(semilla(activa(cat={'clases': False})), reloj=hora(8, 0, (2027, 3, 2)))
+        self.assertEqual(self.programadas(s), [])
+        self._guardar_recordatorio(s)
+        s.page.wait_for_timeout(1200)                                              # mucho menos que los 30 s del ciclo
+        av = [n for n in self.programadas(s) if n['extra']['ruta'] == '#actividades']
+        self.assertEqual(len(av), 1)
+        self.assertEqual(av[0]['title'], 'UniTrack · Exposición')
+        self.assertEqual(av[0]['body'], 'Exposición de Física · Tu exposición comienza en 16 horas.')
+
+    def test_editar_completar_y_eliminar_un_recordatorio_reprograma_y_cancela_en_android_sin_duplicar(self):
+        s = self.abrir(semilla(activa(cat={'clases': False})), exacto='granted', reloj=hora(8, 0, (2027, 3, 2)))
+        self._guardar_recordatorio(s)
+        s.page.wait_for_timeout(1000)
+        ruta = lambda: [n for n in self.programadas(s) if n['extra']['ruta'] == '#actividades']
+        a = ruta(); self.assertEqual(len(a), 1); self.assertTrue(a[0]['isExactNotification'], 'con el permiso, alarma exacta')
+        idact = s.estado()['activities'][0]['id']
+        # editar la hora del aviso: queda UNO (el viejo se cancela, el nuevo se programa), exacto y a la nueva hora
+        s.page.click(f'[data-act="{idact}"]')
+        fila = s.page.locator('#aRemRows [data-arr]').nth(0)
+        fila.locator('input[type=time]').fill('19:13')
+        s.page.click('#aForm button[type=submit]')
+        s.page.wait_for_timeout(1000)
+        b = ruta(); self.assertEqual(len(b), 1, 'sin duplicados')
+        self.assertEqual(round(datetime.fromisoformat(b[0]['schedule']['at'].replace('Z', '+00:00')).timestamp() * 1000) if isinstance(b[0]['schedule']['at'], str) else b[0]['schedule']['at'], int(datetime(2027, 3, 4, 19, 13).timestamp() * 1000)); self.assertTrue(b[0]['isExactNotification'])
+        # completarla cancela el aviso; reabrirla lo vuelve a programar
+        s.page.click(f'[data-act="{idact}"]'); s.page.select_option('#aSt', 'hecha'); s.page.click('#aForm button[type=submit]')
+        s.page.wait_for_timeout(1000); self.assertEqual(ruta(), [])
+        s.page.click(f'[data-act="{idact}"]'); s.page.select_option('#aSt', ''); s.page.click('#aForm button[type=submit]')
+        s.page.wait_for_timeout(1000); self.assertEqual(len(ruta()), 1)
+        # eliminarla cancela todo
+        s.page.click(f'[data-act="{idact}"]'); s.page.click('#aDel')
+        s.page.wait_for_timeout(1000); self.assertEqual(ruta(), [])
+    def test_el_diagnostico_muestra_programadas_y_no_incluye_titulos(self):
+        s = self.abrir(semilla(activa(cat={'clases': False})), exacto='granted', reloj=hora(8, 0, (2027, 3, 2)))
+        self._guardar_recordatorio(s, nombre='Secreto de Física')
+        s.page.wait_for_timeout(1200)
+        s.page.evaluate("location.hash = '#notificaciones'")
+        s.page.wait_for_selector('[data-ntdiag]')
+        s.page.click('[data-ntdiag]')
+        s.page.wait_for_selector('#dMsg[open]')
+        txt = s.page.inner_text('#dMsg')
+        self.assertIn('Programadas en Android: 1', txt)
+        self.assertIn('exacta', txt)
+        self.assertNotIn('Secreto', txt, 'el diagnóstico no incluye nombres de actividades')
+        crudo = s.page.evaluate("localStorage.getItem('unitrack:diag-avisos') || ''")
+        self.assertNotIn('Secreto', crudo); self.assertIn('programada', crudo)
+
     def test_con_alarmas_exactas_concedidas_los_avisos_se_programan_exactos(self):
         s = self.abrir(semilla(activa()), exacto='granted', reloj=hora(6))
         avisos = self.programadas(s)
@@ -253,7 +314,7 @@ class AndroidApp(unittest.TestCase):
         self.assertEqual(len(av), 1)
         cuando = datetime.fromisoformat(av[0]['schedule']['at'].replace('Z', '+00:00')).astimezone().replace(tzinfo=None)
         self.assertEqual(cuando, hora(18, 0, (2027, 3, 4)))
-        self.assertIn('Exposición de Física', av[0]['title'])
+        self.assertEqual(av[0]['title'], 'UniTrack · Exposición'); self.assertIn('Exposición de Física', av[0]['body'])
 
     # ================= navegación del teléfono =================
     def test_boton_atras_cierra_el_dialogo_luego_vuelve_a_inicio_y_solo_al_final_sale(self):

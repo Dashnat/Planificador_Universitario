@@ -62,7 +62,7 @@ test('clases: una clase a las 10:00 con aviso de 15 minutos sale a las 9:45', ()
   const c = r.filter(n => n.cat === 'clases');
   assert.equal(c.length, 1);
   assert.equal(c[0].cuando, dia(LUNES, 9, 45));
-  assert.match(c[0].titulo, /15 min/); assert.match(c[0].cuerpo, /Cálculo I/); assert.match(c[0].cuerpo, /A-3/);
+  assert.equal(c[0].titulo, 'UniTrack · Clase'); assert.equal(c[0].cuerpo, 'Cálculo I\nTu clase comienza en 15 minutos (A-3).');
   for (const [antes, esperado] of [[5, [9, 55]], [10, [9, 50]], [30, [9, 30]]]) {
     const x = N.calcular(est(), activa({ clases: { antes } }), dia(LUNES, 0), dia(MARTES, 0)).find(n => n.cat === 'clases');
     assert.equal(x.cuando, dia(LUNES, ...esperado), 'anticipación ' + antes);
@@ -116,7 +116,7 @@ test('sin recordatorio propio no se inventa ninguno: ninguna actividad avisa por
 test('recordatorio individual: viernes 10:00 con recordatorio el jueves 6:00 p. m. avisa exactamente entonces', () => {
   const r = solo([expo({ rems: ['2027-03-04T18:00'] })]);
   assert.equal(r.length, 1); assert.equal(r[0].cuando, dia('2027-03-04', 18, 0)); assert.equal(r[0].cat, 'evaluaciones');
-  assert.match(r[0].titulo, /Exposición de Física/); assert.match(r[0].cuerpo, /Exposición/);
+  assert.equal(r[0].titulo, 'UniTrack · Exposición'); assert.equal(r[0].cuerpo, 'Exposición de Física\nTu exposición comienza en 16 horas.');
 });
 
 test('varios recordatorios en una misma actividad; los repetidos en el mismo minuto son uno solo', () => {
@@ -179,7 +179,7 @@ test('recordatorios anteriores (minutos antes y fecha única) siguen funcionando
 test('horario: resumen diario a la hora elegida, solo en días con clases', () => {
   const p = activa({ cat: { ...activa().cat, horario: true }, horario: { hora: '06:30' } });
   const r = N.calcular(est({ activities: [tarea({ date: LUNES })] }), p, dia(LUNES, 0), dia(MARTES, 0)).filter(n => n.cat === 'horario');
-  assert.equal(r.length, 1); assert.equal(r[0].cuando, dia(LUNES, 6, 30)); assert.match(r[0].titulo, /1 clase/); assert.match(r[0].cuerpo, /Cálculo I/);
+  assert.equal(r.length, 1); assert.equal(r[0].cuando, dia(LUNES, 6, 30)); assert.equal(r[0].titulo, 'UniTrack · Resumen de hoy'); assert.match(r[0].cuerpo, /Hoy tienes 1 clase/); assert.match(r[0].cuerpo, /Cálculo I/);
   assert.equal(N.calcular(est({ subjects: [], activities: [tarea({ date: LUNES })] }), p, dia(LUNES, 0), dia(MARTES, 0)).filter(n => n.cat === 'horario').length, 0, 'sin clases (aunque haya actividades): sin resumen');
   assert.equal(N.calcular(est({ noClass: () => true }), p, dia(LUNES, 0), dia(MARTES, 0)).filter(n => n.cat === 'horario').length, 0, 'feriado: sin resumen');
   assert.equal(N.calcular(est(), activa(), dia(LUNES, 0), dia(MARTES, 0)).filter(n => n.cat === 'horario').length, 0, 'apagado por defecto');
@@ -404,7 +404,100 @@ test('al activar por primera vez no llega lo que venció antes de activar (sin a
 test('un recordatorio propio se muestra como aviso del sistema solo si es reciente y respeta no molestar', async () => {
   const e = est({ subjects: [], activities: [expo({ rems: ['2027-03-04T18:00'] })] });
   const ok = gestor({ ahora: dia('2027-03-04', 18, 2), estado: e });
-  await ok.g.revisar(); assert.equal(ok.pl.estado.mostradas.length, 1); assert.match(ok.pl.estado.mostradas[0].n.titulo, /Exposición de Física/);
+  await ok.g.revisar(); assert.equal(ok.pl.estado.mostradas.length, 1); assert.match(ok.pl.estado.mostradas[0].n.cuerpo, /Exposición de Física/);
   const dnd = gestor({ ahora: dia('2027-03-04', 18, 2), estado: e, prefs: activa({ noMolestar: { on: true, desde: '17:00', hasta: '20:00' } }) });
   await dnd.g.revisar(); assert.equal(dnd.pl.estado.mostradas.length, 0); assert.equal(dnd.g.lista().length, 1);
+});
+/* ---------- redacción de los avisos (presentación): título «UniTrack · <tipo>»; cuerpo de dos líneas: nombre / mensaje ---------- */
+const cuerpoDe = (a, extra) => { const r = solo([{ ...a, ...extra }], activa({ cat: { clases: false } })); assert.equal(r.length, 1); return r[0]; };
+
+test('redacción por tipo: reunión, entrega, examen, actividad, todo el día y sin hora', () => {
+  const reu = cuerpoDe({ id: 'r', name: 'Vagi', cat: 'reunion', date: '2027-03-05', start: 1225, end: 1260 }, { rems: ['2027-03-05T20:23'] });
+  assert.equal(reu.titulo, 'UniTrack · Reunión'); assert.equal(reu.cuerpo, 'Vagi\nTu reunión comienza en 2 minutos.'); assert.equal(reu.cat, 'calendario');
+  const ent = cuerpoDe({ id: 't', name: 'Entrega de maqueta', cat: 'entrega', date: '2027-03-05', start: 600, end: 660 }, { rems: ['2027-03-05T08:00'] });
+  assert.equal(ent.titulo, 'UniTrack · Entrega'); assert.equal(ent.cuerpo, 'Entrega de maqueta\nVence en 2 horas.'); assert.equal(ent.cat, 'tareas');
+  const pra = cuerpoDe({ id: 'q', name: 'Laboratorio 3', cat: 'practica', date: '2027-03-05', start: 600, end: 660 }, { rems: ['2027-03-05T09:45'] });
+  assert.equal(pra.titulo, 'UniTrack · Práctica'); assert.equal(pra.cuerpo, 'Laboratorio 3\nVence en 15 minutos.');
+  const ev = cuerpoDe({ id: 'x', name: 'Final de Historia', cat: 'final', date: '2027-03-05', start: 600, end: 660 }, { rems: ['2027-03-05T09:30'] });
+  assert.equal(ev.titulo, 'UniTrack · Examen'); assert.equal(ev.cuerpo, 'Final de Historia\nTu examen final comienza en 30 minutos.'); assert.equal(ev.cat, 'evaluaciones');
+  const per_ = cuerpoDe({ id: 'p', name: 'Gimnasio', cat: 'personal', date: '2027-03-05', start: 600, end: 660 }, { rems: ['2027-03-05T10:00'] });
+  assert.equal(per_.titulo, 'UniTrack · Actividad'); assert.equal(per_.cuerpo, 'Gimnasio\nTu actividad comienza ahora.');
+  const dia_ = cuerpoDe({ id: 'f', name: 'Feriado', cat: 'feriado', date: '2027-03-09', start: null, end: null }, { rems: ['2027-03-08T18:00'] });
+  assert.equal(dia_.titulo, 'UniTrack · Día feriado'); assert.equal(dia_.cuerpo, 'Feriado\nEs el 9/3.');
+  const tsh = cuerpoDe({ id: 'u', name: 'Informe', cat: 'entrega', date: '2027-03-09', start: null, end: null }, { rems: ['2027-03-08T18:00'] });
+  assert.equal(tsh.cuerpo, 'Informe\nVence el 9/3. Recuerda completarla.');
+  const rel = cuerpoDe({ id: 'v', name: 'Parcial', cat: 'parcial', date: '2027-03-05', start: 600, end: 660 }, { reminder: 1440 });
+  assert.equal(rel.cuerpo, 'Parcial\nTu examen parcial comienza en 1 día.');
+});
+
+test('redacción: la materia solo aparece si existe; no se inventa nada', () => {
+  const con = N.calcular(est({ activities: [expo({ subjectId: 's1', rems: ['2027-03-04T18:00'] })] }), activa({ cat: { clases: false } }), dia(LUNES, 0), dia('2027-03-31', 0));
+  assert.equal(con[0].cuerpo, 'Exposición de Física\nCálculo I · Tu exposición comienza en 16 horas.');
+  const sin = solo([expo({ subjectId: 'no-existe', rems: ['2027-03-04T18:00'] })]);
+  assert.equal(sin[0].cuerpo, 'Exposición de Física\nTu exposición comienza en 16 horas.');
+  assert.ok(!/undefined|null|\(\)/.test(sin[0].cuerpo));
+});
+
+test('redacción de clases, asistencia y resumen', () => {
+  const r = N.calcular(est(), activa({ clases: { antes: 15 }, cat: { asistencia: true, horario: true } }), dia(LUNES, 0), dia(LUNES, 23, 59));
+  const por = c => r.find(x => x.cat === c);
+  assert.equal(por('clases').titulo, 'UniTrack · Clase'); assert.equal(por('clases').cuerpo, 'Cálculo I\nTu clase comienza en 15 minutos (A-3).');
+  assert.equal(por('asistencia').titulo, 'UniTrack · Asistencia'); assert.equal(por('asistencia').cuerpo, 'Cálculo I\nRegistra tu asistencia de hoy.');
+  assert.equal(por('horario').titulo, 'UniTrack · Resumen de hoy'); assert.equal(por('horario').cuerpo, 'Hoy tienes 1 clase\n10:00 Cálculo I');
+});
+
+test('redacción: textos largos se acortan con «…», caracteres especiales se conservan y los ids no cambian', () => {
+  const largo = 'Entrega final del proyecto integrador de arquitectura sostenible y urbanismo 2027';
+  const r = cuerpoDe({ id: 'l', name: largo, cat: 'entrega', date: '2027-03-05', start: 600, end: 660, subjectId: 's9' }, { rems: ['2027-03-05T08:00'] });
+  const [l1, l2] = r.cuerpo.split('\n');
+  assert.ok(l1.length <= 50 && /…$/.test(l1), 'nombre acortado: ' + l1); assert.equal(l2, 'Vence en 2 horas.', 'el mensaje nunca se corta');
+  const esp = cuerpoDe({ id: 'e', name: 'Física ñandú «50%» <b>&amp;</b> 😀', cat: 'parcial', date: '2027-03-05', start: 600, end: 660 }, { rems: ['2027-03-05T09:00'] });
+  assert.equal(esp.cuerpo, 'Física ñandú «50%» <b>&amp;</b> 😀\nTu examen parcial comienza en 1 hora.');
+  assert.equal(r.id, 'ac|l|r|c2027-03-05T08:00', 'el identificador no depende del texto');
+});
+
+test('redacción: dos recordatorios iguales no se duplican y «ocultar detalles» no deja ver nombre ni materia', () => {
+  const a = expo({ subjectId: 's1', rems: ['2027-03-04T18:00', '2027-03-04T18:00'] });
+  const r = N.calcular(est({ activities: [a] }), activa({ cat: { clases: false }, ocultar: true }), dia(LUNES, 0), dia('2027-03-31', 0));
+  assert.equal(r.length, 1);
+  const o = N.textoSeguro(r[0], { ocultar: true });
+  assert.equal(o.titulo, 'UniTrack'); assert.ok(!/Exposición|Cálculo|Física/.test(o.titulo + o.cuerpo)); assert.match(o.cuerpo, /exámenes y exposiciones/);
+});
+
+test('horas con minutos no redondos, cambio de día y actividad al filo de la medianoche: el aviso sale exactamente en su minuto', () => {
+  for (const [h, m] of [[7, 48], [8, 13], [8, 27], [23, 59], [0, 1]]) {
+    const hh = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    const r = solo([expo({ start: 600, rems: ['2027-03-04T' + hh] })]);
+    assert.equal(r.length, 1); assert.equal(r[0].cuando, dia('2027-03-04', h, m), 'a las ' + hh);
+    assert.equal(r[0].cuando % 60000, 0);
+  }
+  const alba = solo([expo({ date: '2027-03-05', start: 5, rems: ['2027-03-04T23:55'] })]);
+  assert.equal(alba[0].cuerpo, 'Exposición de Física\nTu exposición comienza en 10 minutos.', 'cruza la medianoche (23:55 → 00:05)');
+});
+
+/* ---------- programación: nada se cancela por un error puntual del sistema; llamadas seguidas no se pisan ---------- */
+test('si el sistema no puede responder por el permiso (error puntual del plugin) NO se cancela lo ya programado', async () => {
+  const llamadas = []; let permiso = 'concedido';
+  const pl = { nombre: 'x', capacidades: { programadas: true }, permiso: async () => permiso, programar: async l => { llamadas.push(l.length); } };
+  const g = N.crearGestor({ estado: () => est({ activities: [expo({ rems: ['2027-03-04T18:00'] })] }), prefs: () => activa({ cat: { clases: false } }), ahora: () => dia(LUNES, 8), almacen: { leer: () => null, escribir() {} }, plataforma: pl });
+  await g.programar(); assert.deepEqual(llamadas, [1]);
+  permiso = 'no-soportado'; g.olvidarProgramacion(); const r = await g.programar();
+  assert.equal(r.omitido, true); assert.deepEqual(llamadas, [1], 'un error de lectura del permiso no vacía las alarmas');
+  permiso = 'denegado'; g.olvidarProgramacion(); await g.programar();
+  assert.deepEqual(llamadas, [1, 0], 'un permiso realmente revocado sí vacía lo programado');
+  permiso = 'concedido'; g.olvidarProgramacion(); await g.programar();
+  assert.deepEqual(llamadas, [1, 0, 1], 'al recuperar el permiso se vuelve a programar todo');
+});
+
+test('programar() encadena las llamadas: dos cambios seguidos no dejan programada una lista vieja', async () => {
+  const fin = []; let esperar = null; const estado = { acts: [expo({ rems: ['2027-03-04T18:00'] })] };
+  const pl = { nombre: 'x', capacidades: { programadas: true }, permiso: async () => 'concedido', programar: async l => { if (esperar) await esperar; fin.push(l.length); } };
+  const g = N.crearGestor({ estado: () => est({ activities: estado.acts }), prefs: () => activa({ cat: { clases: false } }), ahora: () => dia(LUNES, 8), almacen: { leer: () => null, escribir() {} }, plataforma: pl });
+  let soltar; esperar = new Promise(r => { soltar = r; });
+  const a = g.programar();                                        // lista de 1 aviso, tarda
+  await new Promise(r => setTimeout(r, 20));
+  estado.acts = [expo({ rems: ['2027-03-04T18:00', '2027-03-04T19:00'] })]; esperar = null;
+  const b = g.programar();                                        // lista de 2 avisos, llega después
+  soltar(); await Promise.all([a, b]);
+  assert.deepEqual(fin, [1, 2], 'se ejecutan en orden y la última lista es la que queda');
 });
