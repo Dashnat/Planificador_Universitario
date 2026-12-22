@@ -7,7 +7,8 @@
     "android:web": "node scripts/android/construir-web.mjs",
     "android:sync": "node scripts/android/construir-web.mjs && npx cap sync android",
     "android:apk": "node scripts/android/compilar-apk.mjs",
-    "android:abrir": "npx cap open android"
+    "android:abrir": "npx cap open android",
+    "test:contraste": "node --test tests/temas/node/test_contraste_temas.mjs tests/temas/node/test_tokens_alias.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",

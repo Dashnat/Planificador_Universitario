@@ -6505,6 +6505,71 @@ body.cmon{overflow:hidden}
 #v-ayuda .hbd p{margin:6px 0}
 #v-ayuda ul.hl,#v-ayuda ol.hl{margin:6px 0;padding-left:20px;display:grid;gap:5px}
 #v-ayuda .hbd a{color:inherit;text-decoration:underline}
+</style>
+<style id="fase2tokens">
+/* Fase 2 · tokens alias. Capa de nombres semánticos para que las fases siguientes los adopten poco a poco.
+   - Aquí no hay ningún color nuevo: cada alias de color apunta con var() a una variable que deriveTheme() ya escribe en <html>,
+     así que sigue cualquier tema y cualquier color personalizado. La fuente de verdad sigue siendo S.settings.tema.
+   - Todavía nada usa estos tokens: esta fase no cambia ningún aspecto. Las variables originales (--bg, --panel, --blue…) no se tocan.
+   - Una sola regla :root; ningún componente la redefine. Detalle y tabla completa: docs/TOKENS-Y-CONTRASTE.md */
+:root{
+/* Color: alias semánticos de las variables que deriveTheme() ya calcula. Nunca se asigna un valor propio aquí */
+--surface-0:var(--bg);
+--surface-1:var(--panel);
+--surface-2:var(--soft);
+--surface-alt:var(--alt);
+--text:var(--ink);
+--text-2:var(--ink2);
+--text-muted:var(--muted);
+--border:var(--line);
+--border-subtle:var(--line2);
+--border-strong:var(--bd);
+--accent-fill:var(--blue);
+--accent-soft:var(--blue-l);
+--accent-strong:var(--blue-d);
+--on-accent:var(--onacc);
+--danger:var(--red);
+--danger-soft:var(--red-l);
+--danger-text:var(--redt);
+--success:var(--green);
+--success-soft:var(--green-l);
+--warning:var(--amber);
+--warning-soft:var(--amber-l);
+--warning-text:var(--ambt);
+--nav-bg:var(--nav);
+--nav-text:var(--navink);
+--nav-muted:var(--navmuted);
+--nav-hover:var(--navhov);
+--nav-selected-bg:var(--navselbg);
+--nav-selected-text:var(--navselink);
+--hero-from:var(--hero1);
+--hero-to:var(--hero2);
+--hero-text:var(--heroink);
+--hero-action:var(--herobtn);
+/* Geometría: radios con los valores que ya usa la interfaz (los que ya tenían variable, como alias) y escala de espaciado y de zona táctil */
+--radius-xs:4px;
+--radius-sm:8px;
+--radius-md:var(--r-s);
+--radius-lg:12px;
+--radius-xl:var(--r);
+--radius-pill:999px;
+--space-1:4px;
+--space-2:8px;
+--space-3:12px;
+--space-4:16px;
+--space-5:24px;
+--space-6:32px;
+--tap-target:44px;
+--tap-target-dense:36px;
+--shadow-1:var(--sh);
+--shadow-2:var(--sh-h);
+/* Movimiento: duraciones que ya aparecen en las transiciones actuales (.1s, .15s, .2s, .35s) y la curva existente --ease */
+--dur-press:.1s;
+--dur-fast:.15s;
+--dur-base:.2s;
+--dur-slow:.35s;
+--ease-out:var(--ease);
+}
 </style><style id="fase1css">/* Fase 1 · legibilidad y desbordes (solo reglas nuevas; no cambia ningún token ni tema) */#v-ayuda .btn{white-space:normal;text-align:center;height:auto;max-width:100%;padding-top:7px;padding-bottom:7px}#v-ayuda a,#v-ayuda .libs li,#v-ayuda p{overflow-wrap:anywhere}button.lk{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--blue);text-decoration:underline;cursor:pointer}.blk.nar span{display:none}.blk.nar b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.blk.nar.bad b{padding-right:18px}@media(pointer:coarse),(max-width:700px){.ab{min-height:36px}}</style><style id="attcss">
 .attg{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}
 .att{padding:14px 16px}.atth{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}.atth .dot{width:10px;height:10px;border-radius:50%}.atth .tg2{margin-left:auto}
