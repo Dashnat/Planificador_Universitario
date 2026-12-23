@@ -7,20 +7,25 @@
  * Las contraseñas se leen del campo, se envían a Firebase Authentication y el campo se vacía: UniTrack nunca las guarda.
  */
 import { LIMITES } from './config.js';
-import { mensajeDeError } from './auth-errors.js';
+import { CloudError, mensajeDeError } from './auth-errors.js';
 import { fortalezaDeClave, validarCambioClave, validarEliminacion } from './validators.js';
 import { ESTADOS } from './session.js';
 import { avisoGeneral, campo, h, medidorDeFuerza, mostrarErrores, ponerAviso } from './dom.js';
 
+const ESPERA_REENVIO_MS = 60000; // entre dos envíos del correo de verificación (Firebase además limita los envíos repetidos)
+
 export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
   let host = null;
   let firma = '';
-  let panel = '';          // '', 'clave' o 'eliminar': qué panel está abierto
+  let panel = '';          // '', 'olvido', 'quitar' o 'eliminar': qué panel está abierto
   let ocupado = false;
   let mensajeFinal = null; // {texto, tipo}: «cuenta eliminada»; se conserva hasta que se muestra en el bloque sin sesión (aunque haya repintados antes)
   let mensajeClave = null; // {texto, tipo}: «contraseña actualizada»; se muestra una sola vez en «Seguridad»
+  let mensajeVerif = null; // {texto, tipo}: resultado del último envío o comprobación de la verificación del correo (una sola vez)
+  let reenvioHasta = 0;    // hasta cuándo no se ofrece reenviar (evita envíos repetidos)
+  let ultimaComprobacion = 0;
 
-  const firmaDe = s => [s.estado, s.usuario && s.usuario.uid, s.usuario && s.usuario.displayName, s.perfilPendiente, s.servicioListo, s.eliminacion ? s.eliminacion.status + (s.eliminacion.propia ? '*' : '') : ''].join('|');
+  const firmaDe = s => [s.estado, s.usuario && s.usuario.uid, s.usuario && s.usuario.displayName, s.usuario && s.usuario.emailVerified ? 'v' : '', s.perfilPendiente, s.servicioListo, s.eliminacion ? s.eliminacion.status + (s.eliminacion.propia ? '*' : '') : ''].join('|');
 
   async function conCarga(boton, textoCargando, aviso, accion) {
     if (ocupado) return;
@@ -110,6 +115,59 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
       h('div', { class: 'cu-acciones' }, enviar, h('button', { type: 'button', class: 'btn', id: 'cp-olvido-cancelar', text: 'Cancelar', onclick: () => { panel = ''; pintarAhora(); } })));
   }
 
+  /* ---------- Fase 8 · verificación del correo («suave»: informa y permite reenviar; nunca bloquea la cuenta ni los datos) ---------- */
+  function bloqueVerificacion(s) {
+    const verificado = !!s.usuario.emailVerified;
+    const aviso = h('p', { class: 'cu-aviso', id: 'cv-aviso', role: 'status', hidden: true });
+    if (mensajeVerif) ponerAviso(aviso, mensajeVerif.texto, mensajeVerif.tipo);
+    mensajeVerif = null;
+    if (verificado) return h('div', { class: 'cu-bloque', id: 'cv-bloque' }, h('h3', { text: 'Verificación del correo' }), h('p', { class: 'hint', id: 'cv-estado', text: 'Tu correo está verificado.' }), aviso);
+    const segundos = () => Math.max(0, Math.ceil((reenvioHasta - Date.now()) / 1000));
+    const reenviar = boton('Reenviar correo de verificación', '', () => {
+      if (segundos()) return;
+      conCarga(reenviar, 'Enviando…', aviso, async () => {
+        const r = await sesion.enviarVerificacion();
+        reenvioHasta = Date.now() + ESPERA_REENVIO_MS;
+        mensajeVerif = r && r.yaVerificado ? { texto: 'Tu correo ya está verificado.', tipo: 'ok' }
+          : { texto: 'Te enviamos un enlace de verificación a ' + s.usuario.email + '. Ábrelo desde tu correo (revisa también la carpeta de correo no deseado) y después pulsa «Ya lo verifiqué».', tipo: 'ok' };
+        pintarAhora();
+      });
+    }, { id: 'cv-reenviar' });
+    /* el botón cuenta los segundos que faltan sin repintar la página (no se pierde lo escrito en otros formularios) */
+    const esperar = () => {
+      if (!reenviar.isConnected || reenviar.getAttribute('aria-busy')) return;
+      const n = segundos();
+      reenviar.disabled = n > 0;
+      reenviar.textContent = n > 0 ? 'Reenviar en ' + n + ' s' : 'Reenviar correo de verificación';
+      if (n > 0) setTimeout(esperar, 1000);
+    };
+    setTimeout(esperar, 0);
+    const comprobar = boton('Ya lo verifiqué', '', () => conCarga(comprobar, 'Comprobando…', aviso, async () => {
+      ultimaComprobacion = Date.now();
+      const ok = await sesion.comprobarVerificacion();
+      mensajeVerif = ok ? { texto: '¡Listo! Tu correo quedó verificado.', tipo: 'ok' }
+        : { texto: 'Todavía no aparece como verificado. Abre el enlace que te enviamos (puede tardar unos minutos en llegar) y vuelve a intentarlo. Si el enlace venció, pide uno nuevo.', tipo: 'err' };
+      pintarAhora();
+    }), { id: 'cv-comprobar' });
+    return h('div', { class: 'cu-bloque', id: 'cv-bloque' },
+      h('h3', { text: 'Verificación del correo' }),
+      h('p', { id: 'cv-estado' }, h('b', { text: 'Tu correo aún no está verificado.' })),
+      h('p', { class: 'hint', text: 'Verificarlo confirma que el correo es tuyo y que te llegarán los enlaces para recuperar tu cuenta. No es obligatorio: tu cuenta y tus datos funcionan igual mientras tanto.' }),
+      aviso,
+      h('div', { class: 'cu-acciones' }, reenviar, comprobar));
+  }
+
+  /* Al volver a UniTrack (p. ej. desde el correo, en el celular) se comprueba sola, como mucho cada 15 s, si el correo ya quedó verificado. */
+  function alVolver() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const s = sesion.instantanea();
+    if (!host || !host.isConnected || ocupado || !s.usuario || s.usuario.emailVerified || s.estado !== ESTADOS.LISTO || s.eliminacion) return;
+    if (Date.now() - ultimaComprobacion < 15000) return;
+    ultimaComprobacion = Date.now();
+    sesion.comprobarVerificacion().then(ok => { if (ok) { mensajeVerif = { texto: '¡Listo! Tu correo quedó verificado.', tipo: 'ok' }; pintarAhora(); } }).catch(() => { /* sin conexión: se volverá a intentar */ });
+  }
+  if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', alVolver); if (typeof window !== 'undefined') window.addEventListener('focus', alVolver); }
+
   function bloqueSeguridad(s) {
     if (mensajeFinal && mensajeFinal.uid !== s.usuario.uid) mensajeFinal = null; // otra cuenta inició sesión: el aviso ya no corresponde
     const estadoTxt = s.estado === ESTADOS.CARGANDO ? 'Conectando tu cuenta…' : s.perfilPendiente ? 'Sesión activa (perfil pendiente en la nube)' : 'Sesión activa';
@@ -120,8 +178,9 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
     return h('section', { class: 'card cu-pg', 'aria-labelledby': 'cu-h-seg' },
       h('h2', { id: 'cu-h-seg', text: 'Seguridad' }),
       h('p', { class: 'd', text: 'Tu contraseña la guarda Firebase Authentication; UniTrack nunca la guarda ni la ve.' }),
-      h('dl', { class: 'info' }, h('dt', { text: 'Estado de la sesión' }), h('dd', { id: 'cu-estado-sesion', text: estadoTxt }), h('dt', { text: 'Correo de acceso' }), h('dd', { text: s.usuario.email }), h('dt', { text: 'Inicio de sesión' }), h('dd', { text: 'Correo y contraseña' })),
+      h('dl', { class: 'info' }, h('dt', { text: 'Estado de la sesión' }), h('dd', { id: 'cu-estado-sesion', text: estadoTxt }), h('dt', { text: 'Correo de acceso' }), h('dd', { text: s.usuario.email }), h('dt', { text: 'Correo verificado' }), h('dd', { id: 'cu-verificado', text: s.usuario.emailVerified ? 'Sí' : 'Todavía no' }), h('dt', { text: 'Inicio de sesión' }), h('dd', { text: 'Correo y contraseña' })),
       s.aviso ? h('p', { class: 'cu-aviso', role: 'status', text: s.aviso }) : null,
+      bloqueVerificacion(s),
       h('div', { class: 'cu-bloque' },
         h('h3', { id: 'cp-titulo', text: 'Cambiar contraseña' }),
         aviso,
@@ -218,6 +277,7 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
       mostrarErrores({ clave, confirma: { error: errConfirma, input: confirma } }, v.errores);
       if (!v.ok) return;
       conCarga(eliminar, 'Eliminando…', aviso, async () => {
+        if (puente.marcarDueno) puente.marcarDueno(uidActual);   // los datos siguen siendo de esta cuenta aunque se elimine
         try { await sesion.eliminarCuenta({ clave: v.valores.clave }); }
         catch (e) {
           if (e && e.code === 'clave-incorrecta') { mostrarErrores({ clave }, { clave: e.message }); return; }
@@ -230,6 +290,7 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
         if (puente.alCuentaEliminada) puente.alCuentaEliminada();
         puente.toast('Cuenta eliminada. Tus datos locales siguen en este dispositivo.');
         pintarAhora();
+        if (puente.datosTrasEliminar) puente.datosTrasEliminar(uidActual);   // eliminar la cuenta no libera los datos: decide su dueña
       });
     } },
       h('p', { class: 'cu-aviso err', role: 'note', text: 'Esta acción no se puede deshacer.' }),
@@ -241,6 +302,78 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
       h('div', { class: 'cu-campo' }, h('label', { class: 'chk', for: 'ce-confirma' }, confirma, h('span', { text: 'Entiendo que se eliminará mi cuenta de UniTrack y que no se puede deshacer.' })), errConfirma),
       aviso,
       h('div', { class: 'cu-acciones' }, eliminar, h('button', { type: 'button', class: 'btn', text: 'Cancelar', onclick: () => { panel = ''; pintarAhora(); } })));
+  }
+
+  /* ---------- Fase 8 · «Cerrar sesión y quitar mis datos de este dispositivo» (equipos compartidos) ----------
+   * Solo se quita algo si la cuenta tiene una copia AL DÍA: sincronización activa aquí, una pasada recién terminada sin errores, sin cambios
+   * pendientes ni decisiones, con conexión y con la cuenta mostrando al menos lo mismo que el dispositivo. Antes se descarga un archivo de respaldo
+   * (si no se puede guardar, no se quita nada). Nunca se borra nada de la nube. Cualquier duda = se cancela y los datos se quedan. */
+  async function verificarCopiaEnCuenta(uid) {
+    const no = m => { throw new CloudError('sin-copia', m + ' No se quitó nada de este dispositivo.'); };
+    if (!sync || !sync.habilitada(uid) || !sync.activa(uid)) no('La sincronización de datos no está activa en este dispositivo, así que tu cuenta no tiene una copia garantizada de lo que hay aquí.');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) no('No hay conexión: no se puede comprobar que tu cuenta tenga todo.');
+    const s0 = sesion.instantanea();
+    if (!s0.usuario || s0.usuario.uid !== uid || s0.estado !== ESTADOS.LISTO || s0.eliminacion) no('Tu sesión cambió o tu cuenta no está disponible ahora.');
+    try { await sync.sincronizarAhora(); await sync.esperarReposo(); await sync.evaluarAhora(); }
+    catch (e) { no('No se pudo terminar la sincronización (' + mensajeDeError(e) + ').'); }
+    const s1 = sesion.instantanea();
+    if (!s1.usuario || s1.usuario.uid !== uid) no('Tu sesión cambió mientras se comprobaba.');
+    const inf = sync.informe(), est = sync.estado.actual(), pend = sync.pendientes();
+    if (est.estado === 'sin-conexion') no('No hay conexión: no se puede comprobar que tu cuenta tenga todo.');
+    if (est.estado === 'decision' || (sync.decisiones && sync.decisiones().length) || (sync.confirmacion && sync.confirmacion())) no('Hay cambios que necesitan tu decisión (apartado «Sincronización»).');
+    if (!inf || !inf.ok || est.estado === 'error') no('La última sincronización no terminó bien' + (est.detalle ? ': ' + est.detalle : '.'));
+    if (est.estado !== 'sincronizado' || !pend || pend.total > 0) no('Todavía hay cambios sin subir a tu cuenta.');
+    const r = await sync.resumenVinculacion(uid);
+    if (!r || !r.nube) no('No se pudo leer tu cuenta para comprobarla' + (r && r.error ? ' (' + r.error + ').' : '.'));
+    for (const k of ['periodos', 'materias', 'tareas', 'aprobadas', 'carreras']) if ((+r.nube[k] || 0) < (+r.local[k] || 0)) no('Tu cuenta muestra menos información que este dispositivo.');
+    return r;
+  }
+
+  async function quitarDatos(uid, aviso) {
+    const r = await verificarCopiaEnCuenta(uid);
+    const ok = puente.confirmarQuitarDatos ? await puente.confirmarQuitarDatos(r) : false;
+    if (!ok) { ponerAviso(aviso, 'Cancelado: no se quitó nada de este dispositivo.', 'ok'); return; }
+    await verificarCopiaEnCuenta(uid);                  // por si algo cambió mientras se leía la ventana
+    let guardado = false;
+    try { guardado = puente.respaldoArchivo ? await puente.respaldoArchivo() : false; } catch (e) { guardado = false; }
+    if (!guardado) throw new CloudError('sin-respaldo', 'No se pudo guardar el archivo de respaldo, así que no se quitó nada de este dispositivo.');
+    await puente.quitarDatosDispositivo();              // borra, comprueba, cierra la sesión y recarga (la nube no se toca)
+  }
+
+  const AYUDA_QUITAR = ['Disponible cuando la sincronización de datos está activa en este dispositivo (apartado «Sincronización»). Sin ella, tus datos solo están aquí y quitarlos sería perderlos.',
+    'Para equipos compartidos: comprueba que tu cuenta tiene todo, descarga un archivo de respaldo y deja este dispositivo sin tus datos. En tu cuenta no se borra nada: al volver a entrar se recupera.'];
+  /* El botón sigue al estado de la sincronización sin repintar la página (activarla o apagarla lo habilita o deshabilita al momento). */
+  function refrescarQuitar() {
+    const b = host && host.isConnected ? host.querySelector('#cq-quitar') : null;
+    if (!b || b.getAttribute('aria-busy')) return;
+    const s = sesion.instantanea(), uid = s.usuario && s.usuario.uid;
+    const disponible = !!(uid && sync && sync.habilitada(uid) && sync.activa(uid));
+    b.disabled = !disponible;
+    const a = host.querySelector('#cq-ayuda'); if (a) a.textContent = AYUDA_QUITAR[disponible ? 1 : 0];
+  }
+  if (sync && sync.estado && typeof sync.estado.suscribir === 'function') sync.estado.suscribir(() => setTimeout(refrescarQuitar, 0));
+
+  function bloqueQuitar(s) {
+    const uid = s.usuario.uid;
+    const disponible = !!(sync && sync.habilitada(uid) && sync.activa(uid));
+    const ayuda = h('p', { class: 'hint', id: 'cq-ayuda', text: AYUDA_QUITAR[disponible ? 1 : 0] });
+    let cuerpo;
+    if (panel === 'quitar' && disponible) {
+      const clave = campo({ id: 'clave', prefijo: 'cq-', etiqueta: 'Tu contraseña', tipo: 'password', autocompletar: 'current-password', max: LIMITES.claveMax, alternar: true });
+      const aviso = h('p', { class: 'cu-aviso err', id: 'cq-aviso', role: 'alert', hidden: true });
+      const seguir = h('button', { type: 'submit', class: 'btn pri', id: 'cq-continuar', text: 'Continuar' });
+      cuerpo = h('form', { class: 'cu-form', id: 'cq-form', novalidate: true, 'aria-label': 'Quitar mis datos de este dispositivo', onsubmit: ev => {
+        ev.preventDefault();
+        const v = clave.input.value;
+        clave.input.value = '';
+        conCarga(seguir, 'Comprobando tu cuenta…', aviso, async () => { await sesion.reautenticar(v); await quitarDatos(uid, aviso); });
+      } }, clave.fila, aviso, h('div', { class: 'cu-acciones' }, seguir, h('button', { type: 'button', class: 'btn', text: 'Cancelar', onclick: () => { panel = ''; pintarAhora(); } })));
+    } else {
+      const quitar = boton('Cerrar sesión y quitar mis datos de este dispositivo', '', () => { panel = 'quitar'; pintarAhora(); }, { id: 'cq-quitar', style: 'white-space:normal;height:auto;max-width:100%;text-align:center' });
+      if (!disponible) quitar.disabled = true;
+      cuerpo = quitar;
+    }
+    return h('div', { class: 'cu-bloque', id: 'cq-bloque' }, h('h3', { text: 'Quitar mis datos de este dispositivo' }), ayuda, cuerpo);
   }
 
   function bloqueAdministrar(s) {
@@ -260,6 +393,7 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
         h('h3', { text: 'Cerrar sesión' }),
         h('p', { class: 'hint', text: 'Termina tu sesión en este dispositivo. Tu cuenta sigue existiendo y tus datos locales no se tocan: puedes volver a entrar cuando quieras.' }),
         salir, aviso),
+      bloqueQuitar(s),
       h('div', { class: 'cu-bloque cu-zona-peligro' },
         h('h3', { text: 'Eliminar cuenta' }),
         panel === 'eliminar' ? formEliminar(s) : [
@@ -282,6 +416,7 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
     host.replaceChildren(...contenido(s));
     if (panel === 'eliminar') { const f = host.querySelector('#ce-form input'); if (f) f.focus(); }
     else if (panel === 'olvido') { const f = host.querySelector('#cp-recuperar'); if (f) f.focus(); }
+    else if (panel === 'quitar') { const f = host.querySelector('#cq-clave'); if (f) f.focus(); }
   }
 
   /* Pinta el bloque dentro de `el` (index.html lo llama cada vez que dibuja «Mi cuenta»). */

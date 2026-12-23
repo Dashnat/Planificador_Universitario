@@ -21,8 +21,9 @@ CLAVE = 'Clave2026ok'
 NUEVA = 'Otra2027clave'
 FOTO = 'planificador-universitario:foto-v1'
 ACCESO = 'planificador-universitario:acceso-v1'
+DATOS_DE = 'planificador-universitario:datos-de-v1'  # Fase 8: de qué cuenta son los datos del dispositivo (solo local)
 CUENTA = 'planificador-universitario:cuenta-v1'
-CLAVES_DE_LA_APP = {KEY, BKEY, 'planificador-universitario:inst-v1', CUENTA, 'planificador-universitario:sync-v1', FOTO, ACCESO}
+CLAVES_DE_LA_APP = {KEY, BKEY, 'planificador-universitario:inst-v1', CUENTA, 'planificador-universitario:sync-v1', FOTO, ACCESO, DATOS_DE}
 
 MATERIA = {'id': 's1', 'periodId': 'p1', 'name': 'Diseño I', 'code': 'ARQ-101', 'section': '01', 'prof': '', 'room': '', 'credits': 4, 'color': '#1d5fd6', 'mode': 'presencial',
            'sessions': [{'id': 'h1', 'day': 1, 'start': 480, 'end': 600, 'room': ''}], 'grades': [80, None, None, None], 'lit': '', 'att': {'2027-01-12': 'p'}, 'attH': {}, 'attLim': 25}
@@ -682,6 +683,9 @@ class AppCuenta(unittest.TestCase):
         for k in ('subjects', 'activities', 'periods', 'pensum'):
             self.assertEqual(despues[k], local_antes[k], 'los datos locales siguen')
         self.assertEqual(json.loads(self.ls(p, ACCESO))['modo'], 'local')
+        # Fase 8: eliminar la cuenta no libera los datos; se pregunta qué hacer con ellos
+        self.assertIn('otra cuenta no puede tomarlos', p.inner_text('#dMsg'))
+        p.click('#mFoot button:has-text("Dejarlos así")')
         # ya no se puede entrar con esa cuenta
         p.click('#cuentaNube [data-cu=entrar]')
         p.wait_for_selector('#dCuenta[open] #cu-correo')
@@ -879,6 +883,9 @@ class AppCuenta(unittest.TestCase):
         self.assertTrue(r)
         self.cerrar_sesion(p)
         p.wait_for_selector('#cuentaNube [data-cu=registro]', timeout=10000)
+        # Fase 8: la app ya no deja a otra cuenta junto a los datos de la primera (ver test_app_fase8_aislamiento.py). Esta prueba es sobre las REGLAS del
+        # servidor entre dos cuentas, así que se quita la marca local para que B pueda quedar con sesión en la misma pestaña.
+        p.evaluate('k => localStorage.removeItem(k)', DATOS_DE)
         self.registrar(p, nombre='Beto Prueba', correo='beto@example.com')
         uid_b = self.fake(p, 'F.auth.currentUser.uid')
         self.assertNotEqual(uid_a, uid_b)

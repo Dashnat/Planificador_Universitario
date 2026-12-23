@@ -349,3 +349,33 @@ test('android.js: guardar archivos — escribe en el caché de la app y abre «C
   const sin = A.descargas({ Capacitor: { isNativePlatform: () => true, Plugins: {} } });
   await assert.rejects(() => sin.save({ filename: 'a.txt', data: 'x' }), e => e.code === 'sin-soporte');
 });
+
+// Fase 8: al borrar los datos del dispositivo se quitan los archivos que la app compartió desde su caché (p. ej. un respaldo). Plugin SUSTITUTO.
+const nativoConFS = fs => ({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { Filesystem: fs } } });
+
+test('borrarArchivos: borra la carpeta «unitrack» de la caché; si no existe no es un error', async () => {
+  const llamadas = [];
+  await A.borrarArchivos(nativoConFS({ rmdir: async o => { llamadas.push(o); } }));
+  assert.deepEqual(llamadas, [{ path: 'unitrack', directory: 'CACHE', recursive: true }]);
+  await A.borrarArchivos(nativoConFS({ rmdir: async () => { throw new Error('OS-PLUG-FILE-0008'); }, stat: async () => { throw new Error('OS-PLUG-FILE-0008'); } }));
+});
+
+test('borrarArchivos: si la carpeta sigue ahí y no se pudo borrar, falla (el dispositivo no se da por limpio); en la web no hace nada', async () => {
+  await assert.rejects(A.borrarArchivos(nativoConFS({ rmdir: async () => { throw new Error('sin permiso'); }, stat: async () => ({ type: 'directory' }) })), /sin permiso/);
+  await A.borrarArchivos({});
+});
+
+test('borrarArchivos quita de verdad lo que la app guardó al compartir (misma carpeta que usa la descarga)', async () => {
+  const archivos = new Map(); // «disco» en memoria: "DIRECTORIO/ruta" → datos
+  const FS = {
+    writeFile: async ({ path: ruta, data, directory }) => { archivos.set(directory + '/' + ruta, data); return { uri: 'file://' + ruta }; },
+    rmdir: async ({ path: ruta, directory }) => { for (const k of [...archivos.keys()]) if (k.startsWith(directory + '/' + ruta + '/')) archivos.delete(k); },
+  };
+  const w = { ...nativoConFS(FS), btoa: s => Buffer.from(s, 'binary').toString('base64') };
+  w.Capacitor.Plugins.Share = { share: async () => ({}) };
+  await A.descargas(w).save({ filename: 'UniTrack respaldo 2027-01-01.json', data: '{"materia":"Diseño I"}' });
+  await A.descargas(w).save({ filename: 'Horario.png', data: new Uint8Array([1, 2, 3]) });
+  assert.equal(archivos.size, 2, 'los dos archivos quedaron en la caché');
+  await A.borrarArchivos(w);
+  assert.deepEqual([...archivos.keys()], []);
+});

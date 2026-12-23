@@ -38,7 +38,10 @@ export async function registrar(fb, datos) {
     const A = fb.mods.auth;
     const cred = await A.createUserWithEmailAndPassword(fb.auth, v.correo, v.clave);
     try { await A.updateProfile(cred.user, { displayName: v.nombre }); } catch (e) { /* el nombre también va al perfil de Firestore */ }
-    return resumenDeUsuario(cred.user, v.nombre);
+    // Fase 8 · verificación «suave»: se envía el correo al crear la cuenta, pero si falla (o se limita) la cuenta queda creada igual y se puede reenviar desde Mi cuenta
+    let verificacionEnviada = false;
+    try { if (typeof A.sendEmailVerification === 'function') { await A.sendEmailVerification(cred.user); verificacionEnviada = true; } } catch (e) { /* no bloquea el registro */ }
+    return { ...resumenDeUsuario(cred.user, v.nombre), verificacionEnviada };
   } catch (e) {
     throw aCloudError(e);
   }
@@ -93,6 +96,32 @@ export async function actualizarNombre(fb, nombre) {
     throw aCloudError(e);
   }
   return resumenDeUsuario(fb.auth.currentUser || u, v.nombre);
+}
+
+/* Fase 8 · verificación de correo «suave»: nunca bloquea el acceso ni los datos (las reglas de Firestore no exigen correo verificado).
+ * Envía el correo oficial de Firebase a la cuenta con sesión; el enlace lo abre la página de Firebase, que también avisa si está vencido o ya se usó. */
+export async function enviarVerificacion(fb) {
+  const u = usuarioDeLaSesion(fb);
+  if (u.emailVerified) return { yaVerificado: true };
+  try {
+    await fb.mods.auth.sendEmailVerification(u);
+  } catch (e) {
+    throw aCloudError(e);
+  }
+  return { enviado: true, correo: String(u.email || '').toLowerCase() };
+}
+
+/* Vuelve a leer la cuenta del servidor (reload) para saber si la persona ya abrió el enlace. Devuelve el resumen actualizado. */
+export async function comprobarVerificacion(fb) {
+  const u = usuarioDeLaSesion(fb);
+  try {
+    const A = fb.mods.auth;
+    if (typeof A.reload === 'function') await A.reload(u);
+    else if (typeof u.reload === 'function') await u.reload();
+  } catch (e) {
+    throw aCloudError(e);
+  }
+  return resumenDeUsuario(fb.auth.currentUser || u);
 }
 
 /* Vuelve a comprobar la contraseña de la cuenta con el procedimiento oficial de Firebase (reautenticación). Es lo que Firebase exige para

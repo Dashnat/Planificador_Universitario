@@ -162,7 +162,8 @@ export function crearSesion(deps) {
   }
 
   async function cargarCuenta(u, mia) {
-    const local = deps.puente && deps.puente.semillaPerfil ? deps.puente.semillaPerfil() : {};
+    // Fase 8: la app recibe el uid para no sembrar el perfil de esta cuenta con datos de un dispositivo vinculado con OTRA cuenta
+    const local = deps.puente && deps.puente.semillaPerfil ? deps.puente.semillaPerfil(u.uid) || {} : {};
     const semilla = { ...local, displayName: u.displayName || local.displayName || '' };
     const r = await D.asegurarPerfil(fb, u, semilla);
     if (mia !== secuencia || st.eliminacion) return; // llegó otro cambio de sesión mientras tanto, o se detectó una eliminación en curso
@@ -240,7 +241,7 @@ export function crearSesion(deps) {
         const r = await A.registrar(fb, d);
         if (st.usuario && st.usuario.uid === r.uid && !st.usuario.displayName) { const usuario = { ...st.usuario, displayName: r.displayName }; pista.guardar(usuario); poner({ usuario }); }
         const s = await esperarListo();
-        return { usuario: s.usuario || r, perfil: s.perfil, perfilPendiente: s.perfilPendiente };
+        return { usuario: s.usuario || r, perfil: s.perfil, perfilPendiente: s.perfilPendiente, verificacionEnviada: !!(r && r.verificacionEnviada) };
       } catch (e) { nombrePendiente = ''; throw e; }
     },
     async entrar(d) {
@@ -272,6 +273,18 @@ export function crearSesion(deps) {
       } catch (e) {
         return { nombre: r.displayName, nube: 'pendiente', aviso: aCloudError(e).message };
       }
+    },
+    /* Fase 8 · verificación de correo «suave»: solo informa y permite reenviar; la cuenta y los datos funcionan igual sin verificar. */
+    async enviarVerificacion() {
+      const { fb: f } = requerirSesion();
+      return A.enviarVerificacion(f);
+    },
+    async comprobarVerificacion() {
+      const { fb: f, uid } = requerirSesion();
+      const r = await A.comprobarVerificacion(f);
+      // solo se actualiza si sigue siendo la misma cuenta (la sesión pudo cambiar mientras se esperaba la respuesta)
+      if (r && st.usuario && st.usuario.uid === uid && r.uid === uid && !!r.emailVerified !== !!st.usuario.emailVerified) poner({ usuario: { ...st.usuario, emailVerified: !!r.emailVerified } });
+      return !!(r && r.uid === uid && r.emailVerified);
     },
     /* Foto de la cuenta (dentro del perfil, sin Storage). Se valida, se sube, se vuelve a leer para VERIFICAR y solo entonces se da por guardada.
      * Si algo falla, la foto anterior queda como estaba y el error lo dice. Nunca toca la foto local ni datos académicos. */
@@ -329,6 +342,7 @@ export function crearSesion(deps) {
       aplicarPerfilNube(p);
       return p;
     },
+    async reautenticar(clave) { const { fb: f } = requerirSesion(); return A.reautenticar(f, clave); },
     async cambiarClave(d) { const { fb: f } = requerirSesion(); return A.cambiarClave(f, d); },
     async recuperarPropia() { const { fb: f } = requerirSesion(); return A.recuperarContrasena(f, { correo: st.usuario.email }); },
     /* Elimina la cuenta de verdad o NO la elimina y lo dice. Orden (cada paso solo empieza si el anterior terminó bien):

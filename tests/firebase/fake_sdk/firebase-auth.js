@@ -4,7 +4,7 @@ export const browserLocalPersistence = { type: 'LOCAL' };
 
 const usuario = uid => {
   const u = cargar('users', {})[uid];
-  return u ? { uid: u.uid, email: u.email, displayName: u.displayName || '', emailVerified: false } : null;
+  return u ? { uid: u.uid, email: u.email, displayName: u.displayName || '', emailVerified: !!u.ev } : null;
 };
 /* Igual que Firebase real: el aviso de «sesión nueva» lleva al usuario TAL COMO ESTABA al crearse (sin nombre todavía); el nombre llega después, con updateProfile. */
 const avisar = snap => {
@@ -45,6 +45,7 @@ export async function updateProfile(user, cambios) {
 }
 
 export async function signInWithEmailAndPassword(auth, correo, clave) {
+  S.intentosEntrada = (S.intentosEntrada || 0) + 1; // cuántas veces se pidió iniciar sesión (para comprobar que no hay envíos dobles)
   if (S.opts.offline) throw error('auth/network-request-failed');
   const email = String(correo).toLowerCase();
   const u = Object.values(cargar('users', {})).find(x => x.email === email);
@@ -100,6 +101,21 @@ export async function sendPasswordResetEmail(auth, correo) {
   const existe = Object.values(cargar('users', {})).some(x => x.email === email);
   if (!existe && S.opts.resetThrowsNotFound) throw error('auth/user-not-found');
   S.resets.push({ email, existe });
+}
+
+/* Verificación de correo: se registra el envío (no se manda nada). verificacionFalla = código de error a simular (p. ej. 'auth/too-many-requests'). */
+export async function sendEmailVerification(user) {
+  if (S.opts.offline) throw error('auth/network-request-failed');
+  if (S.opts.verificacionFalla) throw error(S.opts.verificacionFalla);
+  const u = cargar('users', {})[user && user.uid];
+  if (!u || S.current !== u.uid) throw error('auth/user-token-expired');
+  S.verificaciones.push({ email: u.email, at: Date.now() });
+}
+
+/* Como Firebase: vuelve a leer el usuario del servidor (aquí, del almacenamiento falso); currentUser ya refleja el estado al día. */
+export async function reload(user) {
+  if (S.opts.offline) throw error('auth/network-request-failed');
+  if (!user || !cargar('users', {})[user.uid]) throw error('auth/user-token-expired');
 }
 
 export function onAuthStateChanged(auth, cb) {

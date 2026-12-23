@@ -106,7 +106,7 @@ export function crearSincronizador({ sesion, puente, almacen = globalThis.localS
   const enLinea = () => !ventana || !ventana.navigator || ventana.navigator.onLine !== false;
   const localRegs = () => aRegistros(leer()).registros;
   /* Los datos locales son del DISPOSITIVO. Si ya se sincronizaron con OTRA cuenta (y hay datos aquí), esta no los recibe sin que la persona lo confirme. */
-  const datosDeOtraCuenta = u => { const o = origenDeDatos(almacen); return !!o && o !== u && !seguro(() => puente.dispositivoVacio && puente.dispositivoVacio()); };
+  const datosDeOtraCuenta = u => { const o = origenDeDatos(almacen); return (!!o && o !== u && !seguro(() => puente.dispositivoVacio && puente.dispositivoVacio())) || !!seguro(() => puente.datosDeOtraCuenta && puente.datosDeOtraCuenta(u)); };
 
   async function refrescarPendientes() {
     if (!sombra) return null;

@@ -36,6 +36,9 @@ class ModulosNode(unittest.TestCase):
     def test_servicios_con_firebase_falso(self):
         self._correr('test_servicios.mjs')
 
+    def test_fase8_cuentas_verificacion_y_mensajes(self):
+        self._correr('test_fase8_cuentas.mjs', 11)
+
     def test_interprete_de_reglas(self):
         # el intérprete del lenguaje de reglas se prueba aparte: si fallara, las pruebas de firestore.rules darían falsa seguridad
         self._correr('test_evaluador.mjs')

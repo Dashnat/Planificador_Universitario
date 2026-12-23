@@ -93,7 +93,8 @@ export function crearInterfaz({ sesion, puente }) {
         const r = await sesion.registrar({ nombre: v.valores.nombre, correo: v.valores.correo, clave, confirmar: clave, acepta: true });
         cerrar();
         // el nombre y el correo que la persona escribió se usan tal cual: la app no los vuelve a pedir
-        if (puente.alAutenticar) puente.alAutenticar({ tipo: 'registro', nombre: v.valores.nombre, email: v.valores.correo, uid: r.usuario && r.usuario.uid, perfil: r.perfil || null });
+        // Fase 8: `verificacion` = se envió el correo de verificación (no bloquea nada; la app solo lo menciona y Mi cuenta permite reenviarlo)
+        if (puente.alAutenticar) puente.alAutenticar({ tipo: 'registro', nombre: v.valores.nombre, email: v.valores.correo, uid: r.usuario && r.usuario.uid, perfil: r.perfil || null, verificacion: !!(r && r.verificacionEnviada) });
       });
     } },
       h('p', { class: 'hint', text: 'Crea tu cuenta con tu nombre y tu correo. Después te preguntaremos tu carrera y tu pensum.' }),

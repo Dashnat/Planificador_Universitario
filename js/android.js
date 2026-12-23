@@ -89,6 +89,19 @@
     };
   }
 
+  /* Fase 8: los archivos que se comparten desde la app quedan en su caché (p. ej. un respaldo). Al borrar los datos del dispositivo se quitan. */
+  async function borrarArchivos(w) {
+    const FS = esNativo(w) && plugin(w, 'Filesystem');
+    if (!FS) return;
+    const d = { path: 'unitrack', directory: 'CACHE' };
+    try { await FS.rmdir({ ...d, recursive: true }); }
+    catch (e) {
+      let existe = true;
+      try { await FS.stat(d); } catch (x) { existe = false; }
+      if (existe) throw e; // hay archivos y no se pudieron borrar: el borrado no se da por bueno
+    }
+  }
+
   /* ---------- arranque ---------- */
   /* opc.alReanudar(): la app volvió al primer plano · opc.irA(ruta): abrir una sección (por defecto cambia location.hash) */
   function iniciar(w, opc) {
@@ -134,5 +147,5 @@
     return { nativo: true };
   }
 
-  return { esNativo, rutaSegura, esExterno, atras, descargas, nombreSeguro, iniciar, _interno: { aBase64, aBytes } };
+  return { esNativo, rutaSegura, esExterno, atras, descargas, nombreSeguro, borrarArchivos, iniciar, _interno: { aBase64, aBytes } };
 });

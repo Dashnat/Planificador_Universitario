@@ -9,10 +9,16 @@
 const G = globalThis;
 
 export const S = G.__FAKE_FB__ || (G.__FAKE_FB__ = {
-  apps: [], inits: 0, log: [], current: undefined, listeners: [], auth: null, db: null, resets: [], batchesOk: 0,
-  opts: { denyFirestore: false, denyData: false, offline: false, failBatchAfter: -1, resetThrowsNotFound: false, updateProfileDemora: 0, requiereLoginReciente: false, deleteUserFalla: false, retenerCommit: false, retenerRespuesta: false, retenerLectura: false, retenerEscritura: false, retenerEstado: false, silenciarEscuchas: false },
+  apps: [], inits: 0, log: [], current: undefined, listeners: [], auth: null, db: null, resets: [], verificaciones: [], batchesOk: 0,
+  opts: { denyFirestore: false, denyData: false, offline: false, failBatchAfter: -1, resetThrowsNotFound: false, updateProfileDemora: 0, requiereLoginReciente: false, deleteUserFalla: false, retenerCommit: false, retenerRespuesta: false, retenerLectura: false, retenerEscritura: false, retenerEstado: false, silenciarEscuchas: false, verificacionFalla: '' },
   reautenticadoEn: 0,
 });
+/* Solo pruebas: simula que la persona abrió el enlace del correo de verificación (en Firebase real lo hace la página del enlace). */
+S.marcarVerificado = correo => {
+  const us = cargar('users', {});
+  for (const u of Object.values(us)) if (u.email === String(correo).toLowerCase()) u.ev = true;
+  guardar('users', us);
+};
 
 const almacen = () => { try { return G.localStorage || null; } catch (e) { return null; } };
 
@@ -40,8 +46,8 @@ export function error(code) {
 }
 
 export function reiniciar() {
-  S.apps.length = 0; S.inits = 0; S.log.length = 0; S.current = undefined; S.listeners.length = 0; S.auth = null; S.db = null; S.resets.length = 0; S.batchesOk = 0;
-  Object.assign(S.opts, { denyFirestore: false, denyData: false, offline: false, failBatchAfter: -1, resetThrowsNotFound: false, updateProfileDemora: 0, requiereLoginReciente: false, deleteUserFalla: false, retenerCommit: false, retenerRespuesta: false, retenerLectura: false, retenerEscritura: false, retenerEstado: false, silenciarEscuchas: false });
+  S.apps.length = 0; S.inits = 0; S.log.length = 0; S.current = undefined; S.listeners.length = 0; S.auth = null; S.db = null; S.resets.length = 0; S.verificaciones.length = 0; S.batchesOk = 0;
+  Object.assign(S.opts, { denyFirestore: false, denyData: false, offline: false, failBatchAfter: -1, resetThrowsNotFound: false, updateProfileDemora: 0, requiereLoginReciente: false, deleteUserFalla: false, retenerCommit: false, retenerRespuesta: false, retenerLectura: false, retenerEscritura: false, retenerEstado: false, silenciarEscuchas: false, verificacionFalla: '' });
   S.reautenticadoEn = 0;
   if (typeof S.alReiniciar === 'function') S.alReiniciar(); // el Firestore falso cierra sus escuchas abiertas
   const l = almacen();

@@ -166,9 +166,11 @@ class SyncFase1(Ayudas):
         a.wait_for_selector('#cuentaNube [data-cu=registro]')
         a.click('#cuentaNube [data-cu=registro]')
         self.llenar_registro(a, 'Otra Persona', 'otra@example.com')
-        a.wait_for_selector('#sy-seccion', timeout=10000)
-        self.assertFalse(a.is_checked('#sy-beta'))
-        self.assertTrue(a.locator('#sy-cuerpo').is_hidden())
+        # Fase 8: la otra cuenta ya no se queda dentro junto a los datos de la primera: se avisa y se cierra su sesión
+        a.wait_for_selector('#dMsg[open]', timeout=10000)
+        self.assertIn('datos de otra cuenta', a.inner_text('#dMsg'))
+        a.wait_for_function('() => window.UniTrackCloud.sesion.instantanea().estado === "local"')
+        self.assertEqual(len(json.loads(self.ls(a, BETA) or '{}')), 1, 'la activación sigue siendo solo de la primera cuenta')
 
     # ---------- activar: copia de seguridad + subida ----------
     def test_activar_hace_copia_y_sube_los_datos_a_la_cuenta(self):

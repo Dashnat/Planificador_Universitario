@@ -887,7 +887,18 @@ function migrate(d){
 }
 function readLS(k){try{const r=localStorage.getItem(k);return r?JSON.parse(r):null}catch(e){return null}}
 let storageOk=true;
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(S));if(!storageOk){const n=$('syncNote');if(n)n.textContent='Guardado automático en este navegador.'}storageOk=true;try{if(typeof ntProgPronto==='function')ntProgPronto()}catch(x){}try{window.UniTrackCloud&&window.UniTrackCloud.cambioLocal&&window.UniTrackCloud.cambioLocal()}catch(x){}}catch(e){if(storageOk)toast('No se pudo guardar en este navegador (almacenamiento lleno o bloqueado).');storageOk=false;const n=$('syncNote');if(n)n.textContent='⚠ No se pudo guardar en este navegador (almacenamiento lleno o bloqueado). Exporta un respaldo JSON desde Configuración.'}}
+/* Fase 8 · borrado de los datos de este dispositivo (ver borrarDatosLocales). Cada borrado cambia la «época»: una pestaña con datos anteriores
+   ya no puede guardar nada y se recarga. Mientras la marca de borrado esté puesta, ni se cargan ni se guardan datos y ninguna cuenta puede usarlos. */
+const EPOCA_KEY='planificador-universitario:epoca-v1',BORRADO_KEY='planificador-universitario:borrado-v1',DATOS_DE_KEY='planificador-universitario:datos-de-v1';
+const leerCrudo=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+let EPOCA=leerCrudo(EPOCA_KEY),datosQuitados=!!leerCrudo(BORRADO_KEY),borrando=false;
+/* la sesión que ya estaba abierta al cargar la app (sirve para reconocer a quien usaba el dispositivo antes de que existiera la marca de propiedad) */
+const PISTA_INICIAL=(()=>{try{return (JSON.parse(leerCrudo('planificador-universitario:cuenta-v1')||'null')||{}).uid||''}catch(e){return ''}})();
+const borradoPendiente=()=>!!leerCrudo(BORRADO_KEY);
+const obsoleta=()=>leerCrudo(EPOCA_KEY)!==EPOCA;
+window.addEventListener('storage',e=>{if(e.key===EPOCA_KEY&&!borrando){datosQuitados=true;location.reload()}});
+window.addEventListener('pageshow',e=>{if(e.persisted&&obsoleta())location.reload()});
+function persist(){if(datosQuitados)return;if(obsoleta()){datosQuitados=true;location.reload();return}try{localStorage.setItem(KEY,JSON.stringify(S));try{marcarDueñoSesion()}catch(x){}if(!storageOk){const n=$('syncNote');if(n)n.textContent='Guardado automático en este navegador.'}storageOk=true;try{if(typeof ntProgPronto==='function')ntProgPronto()}catch(x){}try{window.UniTrackCloud&&window.UniTrackCloud.cambioLocal&&window.UniTrackCloud.cambioLocal()}catch(x){}}catch(e){if(storageOk)toast('No se pudo guardar en este navegador (almacenamiento lleno o bloqueado).');storageOk=false;const n=$('syncNote');if(n)n.textContent='⚠ No se pudo guardar en este navegador (almacenamiento lleno o bloqueado). Exporta un respaldo JSON desde Configuración.'}}
 function commit(){S.updatedAt=Date.now();persist();render();push()}
 let undoSnap=null;
 const snapshot=()=>{undoSnap=JSON.stringify(S)};
@@ -896,6 +907,7 @@ const snapshot=()=>{undoSnap=JSON.stringify(S)};
 const getBackups=()=>{const b=readLS(BKEY);return Array.isArray(b)?b:[]};
 function counts(d){return {p:(d.periods||[]).length,s:(d.subjects||[]).length,a:(d.activities||[]).length}}
 function makeBackup(label,auto,data){
+ if(datosQuitados||obsoleta())return false;
  const src=data||exportObj();
  const b=getBackups();
  b.unshift({id:uid(),at:Date.now(),label,auto:!!auto,counts:counts(src.data||src),data:JSON.stringify(src)});
@@ -4980,7 +4992,7 @@ VIEWS.configuracion=()=>{
   <div class="bar" style="margin:0"><button class="btn pri" data-a="exp">Exportar JSON</button><button class="btn" data-a="imp">Importar JSON</button><button class="btn" data-a="bk">Crear copia de seguridad</button></div>
   <h3 style="font-size:14px;margin:16px 0 0">Copias de seguridad en este navegador</h3>
   ${bk.length?`<ul class="bk">${bk.map(b=>{const d=new Date(b.at);return `<li><div><b>${esc(b.label)}</b><br><span class="muted">${d.getDate()} ${MONTHS[d.getMonth()].slice(0,3)} ${d.getFullYear()}, ${fmt(d.getHours()*60+d.getMinutes())} · ${pl(b.counts?.p||0,'período','períodos')}, ${pl(b.counts?.s||0,'materia','materias')}, ${pl(b.counts?.a||0,'actividad','actividades')}</span></div><div><button class="btn sm" data-restore="${esc(b.id)}">Restaurar</button><button class="btn sm" data-dl="${esc(b.id)}">Descargar</button><button class="btn sm danger" data-rmb="${esc(b.id)}" aria-label="Eliminar copia">×</button></div></li>`}).join('')}</ul>`:ill('docs')+'<p class="muted" style="font-size:14px;margin:6px 0 0;text-align:center">Aún no hay copias. Se crea una automáticamente cada día que usas la aplicación.</p>'}</div>
- <div class="card"><h2>Borrar todos los datos</h2><p class="d">Elimina períodos, materias y actividades de este navegador. Antes se guarda una copia de seguridad.</p><button class="btn danger" data-a="wipe">Borrar todo</button></div>
+ <div class="card"><h2>Borrar todos los datos</h2><p class="d">Elimina períodos, materias y actividades de este navegador. Antes se guarda una copia de seguridad.</p><button class="btn danger" data-a="wipe">Borrar todo</button>${duenoDatos()&&!dispositivoVacio()?'<p class="d" style="margin-top:14px">Estos datos son de una cuenta. Para dejar el dispositivo completamente vacío, sin respaldo:</p><button class="btn danger" data-a="borrarDisp">Borrar este dispositivo…</button>':''}</div>
  <p class="hint" style="margin:0">Tu nombre, foto, carrera, pensum y tu cuenta están en <a href="#cuenta">Mi cuenta</a>.</p>
  </div>`;
 };
@@ -5004,6 +5016,7 @@ cfg.addEventListener('click',e=>{
  if(d.a==='exp')saveFile(`Planificador universitario ${todayS()}.json`,JSON.stringify(exportObj(),null,1),'application/json');
  else if(d.a==='imp')$('impFile').click();
  else if(d.a==='bk'){toast(makeBackup('Copia manual')?'Copia de seguridad creada.':'No hay espacio para otra copia en este navegador.');render()}
+ else if(d.a==='borrarDisp')confirmarBorrado();
  else if(d.a==='wipe')msg('Borrar todos los datos','<p style="margin:0">Se borrarán todos los períodos, materias y actividades. El historial de pensums se conserva. Se guardará una copia de seguridad que podrás restaurar desde esta sección.</p>',[{t:'Cancelar'},{t:'Borrar todos los datos',danger:true,fn:()=>{makeBackup('Antes de borrar todo');try{ntGestor.vaciarTodo()}catch(e){}penArchive('Antes de borrar todos los datos');const st=S.settings,hh=S.pensumHist;S=blank();S.pensumHist=hh;S.settings={...st,defaultPeriodId:'',idx:null,idxCr:0};commit();toast('Datos borrados. La copia de seguridad está disponible.')}}]);
  else if(d.restore){const bk=getBackups().find(x=>x.id===d.restore);let data=null;try{data=migrate(JSON.parse(bk.data))}catch(er){}
   if(!data){msg('No se pudo restaurar','<p style="margin:0">La copia está dañada.</p>');return}
@@ -5863,7 +5876,14 @@ window.UniTrackBridge=Object.freeze({
  makeBackup:label=>makeBackup(label),
  aplicarEstado:x=>{const m=migrate(x);if(!m)throw new Error('Datos no válidos');const hh=S.pensumHist,hp=S.progreso;S=m;S.pensumHist=histMerge(hh,S.pensumHist);S.progreso=progMerge(hp,S.progreso);pickPeriod(true);commit()},
  /* lo que se sugiere al crear el perfil de la nube: el nombre y la carrera/pensum que la persona ya tiene en este dispositivo */
- semillaPerfil:()=>{const p=perfilLocal();return {displayName:p.name,career:p.carrera,preferences:p.carreraId?{universidad:'UNPHU',carreraId:p.carreraId,pensumId:p.pensumId}:{}}},
+ /* Fase 8: si los datos de este dispositivo están vinculados con OTRA cuenta, el perfil de la cuenta que entra no toma su nombre ni su carrera */
+ semillaPerfil:uid=>{if(datosDeOtraCuentaLocal(uid)){vigilarSesionAjena(uid);return {}}marcarDueno(uid);const p=perfilLocal();return {displayName:p.name,career:p.carrera,preferences:p.carreraId?{universidad:'UNPHU',carreraId:p.carreraId,pensumId:p.pensumId}:{}}},
+ respaldoArchivo:()=>saveFile(`UniTrack respaldo ${todayS()}.json`,JSON.stringify(exportObj(),null,1),'application/json'),
+ confirmarQuitarDatos:r=>confirmarQuitarDatos(r),
+ quitarDatosDispositivo:()=>borrarDatosLocales('quitar'),
+ marcarDueno:uid=>marcarDueno(uid),
+ datosTrasEliminar:uid=>datosTrasEliminar(uid),
+ datosDeOtraCuenta:uid=>datosDeOtraCuentaLocal(uid),
  perfil:()=>perfilLocal(),
  alAutenticar:i=>alAutenticar(i),
  alPerfilNube:p=>perfilNube(p),
@@ -5897,8 +5917,8 @@ function leerEstadoSync(){
 function aplicarSync(x){const m=migrate(x);if(!m)throw new Error('Datos no válidos');delete m._migrated;S=m;pickPeriod(true);commit()}
 /* ¿Este dispositivo no tiene nada de la persona (solo valores por defecto)? Entonces puede recuperar su cuenta sin preguntar. */
 function dispositivoVacio(){
- const st=S.settings||{},lib=st.lib||{};
- return !(S.periods&&S.periods.length)&&!(S.subjects&&S.subjects.length)&&!(S.activities&&S.activities.length)&&!(S.acad&&S.acad.length)&&!S.pensum&&!(S.pensumHist&&S.pensumHist.length)&&!Object.keys(S.progreso||{}).length&&!(S.study&&S.study.log&&S.study.log.length)&&!(S.trash&&S.trash.length)&&!lib.c&&!lib.p&&!st.career&&!st.university&&!st.uni}
+ const st=S.settings||{},lib=st.lib||{};/* la universidad («UNPHU») la pone la app sola: no cuenta como dato de nadie */
+ return !(S.periods&&S.periods.length)&&!(S.subjects&&S.subjects.length)&&!(S.activities&&S.activities.length)&&!(S.acad&&S.acad.length)&&!S.pensum&&!(S.pensumHist&&S.pensumHist.length)&&!Object.keys(S.progreso||{}).length&&!(S.study&&S.study.log&&S.study.log.length)&&!(S.trash&&S.trash.length)&&!(S.comp&&S.comp.subs&&S.comp.subs.length)&&(st.idx===null||st.idx===undefined)&&!lib.c&&!lib.p&&!st.career}
 /* Cuenta que aún no sincroniza datos pero ya tiene carrera y pensum guardados en su perfil: se recuperan desde la biblioteca (sin pedir el asistente). */
 function recuperarBasico(p){
  const pr=(p&&p.preferences)||{},c=LIB.career(pr.carreraId),pp=LIB.pensum(pr.pensumId);
@@ -5913,8 +5933,121 @@ const syncRechazados=()=>{try{const a=JSON.parse(lsGet(SYNC_RECHAZO_KEY)||'[]');
    Es la ÚNICA situación en la que se pide una decisión antes de sincronizar. Una vez vinculado (la sincronización queda activa aquí y la copia de control
    guardada), los cambios de los demás dispositivos se aplican solos y esta ventana no vuelve a salir. Nada se borra ni se sube antes de elegir. */
 const pvLista=(x,pensum)=>`<ul class="sl"><li><span>Pensum</span><b>${esc(pensum||'—')}</b></li><li><span>Materias en tus períodos</span><b>${x.materias}</b></li><li><span>Períodos</span><b>${x.periodos}</b></li><li><span>Tareas y actividades</span><b>${x.tareas}</b></li><li><span>Materias aprobadas</span><b>${x.aprobadas}</b></li><li><span>Carreras con avance guardado</span><b>${x.carreras}</b></li>${x.cambiosPensum?`<li><span>Cambios en el pensum</span><b>${x.cambiosPensum}</b></li>`:''}</ul>`;
+/* ---------- Fase 8 · aislamiento de cuentas en dispositivos compartidos ----------
+   Los datos locales son del DISPOSITIVO (no hay datos separados por cuenta). La marca sync-origen-v1 dice con qué cuenta se vincularon por última vez:
+   si es OTRA cuenta y hay datos, la cuenta que entra no los ve, no los hereda y no se le ofrece unirlos. Su dueña puede retirarlos con
+   «Cerrar sesión y quitar mis datos de este dispositivo» (solo si su cuenta tiene una copia al día, con respaldo en archivo). */
+const SYNC_ORIGEN_KEY='planificador-universitario:sync-origen-v1';
+function origenLocal(){try{const o=JSON.parse(lsGet(SYNC_ORIGEN_KEY)||'null');return o&&typeof o.uid==='string'?o.uid:''}catch(e){return ''}}
+/* De quién son los datos de este dispositivo (marca solo local): la primera cuenta que se usó con ellos, haya sincronizado o no.
+   Sin marca = datos creados sin cuenta: la primera que entre puede tomarlos («crear cuenta después»).
+   «?» = hubo una cuenta aquí antes de existir la marca y no se sabe cuál: se pregunta antes de usarlos. */
+const duenoDatos=()=>lsGet(DATOS_DE_KEY)||origenLocal();
+function marcarDueno(uid){if(uid&&!borradoPendiente()&&!lsGet(DATOS_DE_KEY)&&!dispositivoVacio())lsSet(DATOS_DE_KEY,origenLocal()||uid)}
+/* Una sola vez, al arrancar: datos que ya estaban aquí antes de existir la marca. Con la sesión abierta son de esa cuenta; si aquí se usó una cuenta
+   que ya salió, no se sabe de quién son. */
+function marcarDatosAnteriores(){
+ if(borradoPendiente()||lsGet(DATOS_DE_KEY))return;
+ const o=origenLocal();
+ if(o)lsSet(DATOS_DE_KEY,o);/* apagar o eliminar la sincronización no debe dejar los datos sin dueño */
+ else if(acceso.leer()==='cuenta'&&!dispositivoVacio())lsSet(DATOS_DE_KEY,PISTA_INICIAL||'?')}
+function marcarDueñoSesion(){const C=window.UniTrackCloud,s=C&&C.sesion&&C.sesion.instantanea();if(s&&s.usuario)marcarDueno(s.usuario.uid)}
+function liberarDatos(uid){if(uid&&lsGet(DATOS_DE_KEY)===uid)lsDel(DATOS_DE_KEY)}
+function datosDeOtraCuentaLocal(uid){
+ if(!uid)return false;if(borradoPendiente())return true;
+ const o=duenoDatos();return !!o&&o!==uid&&!dispositivoVacio()}
+const salirDeLaCuenta=()=>{const C=window.UniTrackCloud;Promise.resolve().then(()=>C&&C.sesion&&C.sesion.salir()).catch(()=>{}).then(()=>{if(route==='cuenta')render()})};
+/* La misma barrera cuando la sesión ajena no llega por el diálogo de acceso (p. ej. una sesión restaurada al abrir la app) */
+function vigilarSesionAjena(uid){setTimeout(()=>{const C=window.UniTrackCloud,s=C&&C.sesion&&C.sesion.instantanea(),d=$('dCuenta');
+ if(!(s&&s.usuario&&s.usuario.uid===uid)||(d&&d.open)||!datosDeOtraCuentaLocal(uid))return;
+ /* si el aviso o la pregunta ya están en pantalla (llegó por el diálogo de acceso) no se redibujan: se perdería que era un registro */
+ if($('dMsg').open&&/^(¿Estos datos son tuyos|Este dispositivo tiene los datos|Borrar este dispositivo)/.test($('mTitle').textContent))return;
+ if(lsGet(DATOS_DE_KEY)==='?')preguntarDuenoDatos({uid});else cuentaEnDispositivoAjeno({uid})},1500)}
+const resumenLocal=()=>pl(S.subjects.length,'materia','materias')+', '+pl(S.periods.length,'período','períodos')+' y '+pl(S.activities.length,'tarea','tareas');
+function cuentaEnDispositivoAjeno(info){
+ salirDeLaCuenta();
+ msg('Este dispositivo tiene los datos de otra cuenta',`<p style="margin:0">Para no mezclarlos, cerramos tu sesión.${info&&info.tipo==='registro'?' Tu cuenta sí se creó.':''} Su propietario puede entrar y quitarlos desde Mi cuenta. Si no está disponible, puedes borrar este dispositivo.</p>`,
+  [{t:'Borrar este dispositivo…',fn:()=>confirmarBorrado()},{t:'Entendido',pri:true}]);
+}
+function preguntarDuenoDatos(info){
+ msg('¿Estos datos son tuyos?',`<p style="margin:0">Este dispositivo ya tenía datos (${resumenLocal()}). Responde antes de usar tu cuenta aquí.</p>`,
+  [{t:'No son míos',fn:()=>cuentaEnDispositivoAjeno(info)},{t:'Sí, son míos',pri:true,fn:()=>{lsSet(DATOS_DE_KEY,info.uid);alAutenticar(info)}}]);
+ /* cerrar la ventana sin responder = cerrar la sesión (los datos siguen sin poder usarse con ella) */
+ setTimeout(()=>$('dMsg').addEventListener('close',()=>setTimeout(()=>{if(lsGet(DATOS_DE_KEY)==='?'&&!$('dMsg').open)salirDeLaCuenta()},0),{once:true}),0);
+}
+function confirmarBorrado(){
+ msg('Borrar este dispositivo',`<p style="margin:0 0 10px">Se borrarán para siempre de este dispositivo los datos guardados (${resumenLocal()}, notas, horario, pensum y copias de seguridad). No se guarda respaldo y lo que no se haya sincronizado se pierde. Lo que está en la nube no cambia.</p><label>Escribe BORRAR para confirmar<input id="bdTxt" autocomplete="off" maxlength="12"></label>`,
+  [{t:'Cancelar'},{t:'Borrar este dispositivo',danger:true,fn:()=>borrarDatosLocales('borrar')}]);
+ const b=$('mFoot').querySelector('.btn.danger'),i=$('bdTxt');b.disabled=true;i.oninput=()=>{b.disabled=i.value.trim().toUpperCase()!=='BORRAR'};
+}
+/* Tras eliminar la cuenta los datos NO quedan libres: su dueña decide en ese momento (cerrar la ventana = se quedan protegidos). */
+function datosTrasEliminar(uid){
+ if(dispositivoVacio()){liberarDatos(uid);return}
+ msg('Tu cuenta se eliminó',`<p style="margin:0">Tus datos siguen en este dispositivo y otra cuenta no puede tomarlos. ¿Qué hacemos con ellos?</p>`,
+  [{t:'Dejarlos así',pri:true},{t:'Borrarlos…',fn:()=>confirmarBorrado()},{t:'Son míos: permitir otra cuenta',fn:()=>liberarDatos(uid)}]);
+}
+/* Confirmación de «quitar mis datos»: qué se quita de aquí y qué queda en la cuenta. Resuelve true solo con el botón de confirmar (cerrar la ventana = no). */
+function confirmarQuitarDatos(r){return new Promise(res=>{let hecho=false;const fin=v=>{if(!hecho){hecho=true;res(v)}};
+ msg('Quitar tus datos de este dispositivo',`<p style="margin:0 0 10px">Tu cuenta tiene una copia al día. Se descargará un <b>archivo de respaldo</b>, se quitarán tus datos de aquí y se cerrará tu sesión.</p>
+  <p style="margin:0 0 4px"><b>Se quita de este dispositivo</b></p>${pvLista(r.local,S.pensum&&S.pensum.name||'')}<p class="muted" style="margin:6px 0 0;font-size:13.5px">La papelera va solo en el respaldo. Una foto guardada solo en este dispositivo no se guarda en ningún sitio.</p>
+  <p style="margin:12px 0 4px"><b>Se queda en tu cuenta (no se borra nada)</b></p>${pvLista(r.nube,r.nube.pensum)}`,
+  [{t:'Cancelar',fn:()=>fin(false)},{t:'Quitar mis datos y cerrar sesión',danger:true,fn:()=>fin(true)}]);
+ setTimeout(()=>$('dMsg').addEventListener('close',()=>setTimeout(()=>fin(false),0),{once:true}),0)})}
+/* Vacía un almacén de IndexedDB sin crear la base si no existe; falla si queda algo. */
+function vaciarBase(nombre,almacen){return new Promise((res,rej)=>{
+ if(!window.indexedDB)return res();
+ const rq=indexedDB.open(nombre);let nueva=false;
+ rq.onupgradeneeded=()=>{nueva=true;rq.transaction.abort()};
+ rq.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();nueva?res():rej(rq.error||new Error('IndexedDB'))};
+ rq.onblocked=()=>rej(new Error('IndexedDB bloqueada'));
+ rq.onsuccess=()=>{const db=rq.result;
+  try{if(!db.objectStoreNames.contains(almacen)){db.close();return res()}
+   const tx=db.transaction(almacen,'readwrite'),st=tx.objectStore(almacen);st.clear();const c=st.count();
+   tx.oncomplete=()=>{db.close();c.result?rej(new Error('quedan datos')):res()};
+   tx.onabort=()=>{db.close();rej(tx.error||new Error('IndexedDB'))}}
+  catch(e){db.close();rej(e)}}})}
+/* Claves de este navegador que pertenecen a quien usaba la app (todo lo de UniTrack salvo el calendario institucional, el identificador del dispositivo
+   y las propias marcas del borrado; las de propiedad se quitan al final, cuando ya no queda nada). */
+const clavesPersonales=()=>Object.keys(localStorage).filter(k=>k.startsWith('firebase:')||k==='unitrack:diag-avisos'||(/^planificador(-universitario|2027):/.test(k)&&
+ !['planificador-universitario:inst-v1','planificador-universitario:dispositivo-v1',EPOCA_KEY,BORRADO_KEY,DATOS_DE_KEY,SYNC_ORIGEN_KEY].includes(k)));
+/* Deja este dispositivo sin los datos anteriores. modo: 'quitar' (su dueña, con la copia ya comprobada), 'borrar' (sin ella) o 'reanudar'.
+   No escribe ni borra nada en la nube. Si algo falla, la marca de borrado se queda puesta: el dispositivo sigue protegido y se puede reintentar. */
+async function borrarDatosLocales(modo){
+ if(borrando)return false;borrando=true;
+ const correr=async()=>{
+  if(modo==='reanudar'&&!borradoPendiente()){location.reload();return true}
+  try{
+   const tipo=modo==='reanudar'?leerCrudo(BORRADO_KEY):modo,pref={tema:S.settings.tema,hour12:S.settings.hour12,weekStart:S.settings.weekStart};
+   localStorage.setItem(BORRADO_KEY,tipo);datosQuitados=true;
+   EPOCA=Date.now()+'-'+Math.random().toString(36).slice(2,8);localStorage.setItem(EPOCA_KEY,EPOCA);
+   await new Promise(r=>setTimeout(r,600));/* las demás pestañas se recargan y sueltan lo que tenían en memoria */
+   const C=window.UniTrackCloud;
+   if(C&&C.sesion){const u=C.sesion.instantanea().usuario;
+    if(u&&C.sincronizacionBeta){try{await C.sincronizacionBeta.olvidar(u.uid)}catch(e){}}
+    try{await C.sesion.salir()}catch(e){}}/* la sesión guardada se borra abajo aunque el SDK no responda */
+   try{ntGestor.vaciarTodo()}catch(e){}
+   if(ntPlat&&ntPlat.programar)await ntPlat.programar([]);
+   if(ntPlat&&ntPlat.compartirAgenda)await ntPlat.compartirAgenda([]);
+   if(window.caches)await caches.delete('unitrack-notif');
+   await vaciarBase('unitrack-sync','kv');
+   await vaciarBase('firebaseLocalStorageDb','firebaseLocalStorage');
+   if(window.UniTrackAndroid&&window.UniTrackAndroid.borrarArchivos)await window.UniTrackAndroid.borrarArchivos(window);
+   clavesPersonales().forEach(k=>localStorage.removeItem(k));
+   if(clavesPersonales().length)throw new Error('quedan datos');
+   S=blank();Object.assign(S.settings,pref);localStorage.setItem(KEY,JSON.stringify(S));/* solo la apariencia */
+   localStorage.removeItem(DATOS_DE_KEY);localStorage.removeItem(SYNC_ORIGEN_KEY);localStorage.removeItem(BORRADO_KEY);
+   try{sessionStorage.setItem('planificador-universitario:datos-quitados',tipo)}catch(e){}
+   location.reload();return true;
+  }catch(e){
+   borrando=false;
+   msg('No se pudo borrar todo','<p style="margin:0">El dispositivo sigue protegido: ninguna cuenta puede usar estos datos. Mientras tanto no se guardan cambios.</p>',[{t:'Cerrar'},{t:'Reintentar',pri:true,fn:()=>borrarDatosLocales('reanudar')}]);
+   return false;
+  }};
+ return navigator.locks&&navigator.locks.request?navigator.locks.request('unitrack-borrado',correr):correr();
+}
 async function ofrecerUnion(uid){
  const C=window.UniTrackCloud;if(!C||dispositivoVacio()||syncRechazados().includes(uid))return;
+ if(datosDeOtraCuentaLocal(uid))return; /* Fase 8: los datos de otra cuenta nunca se ofrecen para unir con esta */
  let r;try{r=await C.sincronizacionBeta.resumenVinculacion(uid)}catch(e){r={local:null,nube:null,error:(e&&e.message)||''}}
  if(dispositivoVacio()||syncRechazados().includes(uid))return;
  const rechazar=()=>lsSet(SYNC_RECHAZO_KEY,JSON.stringify(syncRechazados().concat([uid]).slice(-20)));
@@ -5975,7 +6108,13 @@ function recFin(r,o){
 /* Al terminar un registro o un inicio de sesión (lo llama el diálogo de acceso). El nombre y el correo ya están en la cuenta: no se vuelven a pedir.
    No se sube ni se sincroniza nada, y nada local se borra ni se pisa con valores vacíos. */
 function alAutenticar(info){
- info=info||{};const st=S.settings,test=!!(demo&&demo.wztest);
+ info=info||{};
+ /* Fase 8: no se mezcla con los datos de otra cuenta */
+ if(info.uid){
+  if(!borradoPendiente()&&lsGet(DATOS_DE_KEY)==='?'&&!dispositivoVacio()){preguntarDuenoDatos(info);return}
+  if(datosDeOtraCuentaLocal(info.uid)){cuentaEnDispositivoAjeno(info);return}
+ }
+ const st=S.settings,test=!!(demo&&demo.wztest);
  if(info.nombre&&(info.tipo==='registro'||!st.name))st.name=info.nombre;
  const pr=(info.perfil&&info.perfil.preferences)||{};
  S.updatedAt=Date.now();persist();
@@ -5986,7 +6125,7 @@ function alAutenticar(info){
   const pc=LIB.career(pr.carreraId);if(pc){wz.cid=pc.id;const pp=LIB.pensum(pr.pensumId);if(pp&&pp.careerId===pc.id)wz.pid=pp.id}
   wzDraw();return}
  navSubUpdate();
- toast(info.tipo==='registro'?'Cuenta creada. ¡Bienvenido a UniTrack! Tus datos siguen en este dispositivo.':'Sesión iniciada.');
+ toast(info.tipo==='registro'?'Cuenta creada. ¡Bienvenido a UniTrack! Tus datos siguen en este dispositivo.'+(info.verificacion?' Te enviamos un correo para verificar tu dirección (revisa también el correo no deseado).':''):'Sesión iniciada.');
  if(!carreraActual()&&route!=='cuenta')location.hash='#cuenta';else if(route==='cuenta')render();
 }
 
@@ -6040,6 +6179,8 @@ async function ctaFotoQuitarNube(){
 let nubeFoto='';
 function perfilNube(p){
  if(!p)return;
+ /* Fase 8: el perfil de una cuenta que no es la dueña de los datos de este dispositivo no cambia el perfil local (ni nombre ni foto) */
+ {const C=window.UniTrackCloud,s=C&&C.sesion&&C.sesion.instantanea();if(s&&s.usuario&&datosDeOtraCuentaLocal(s.usuario.uid))return}
  const n=String(p.displayName||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,60);let cambio=false;
  if(n.length>=2&&n!==S.settings.name){S.settings.name=n;S.updatedAt=Date.now();persist();cambio=true}
  const f=p.photo&&typeof p.photo.data==='string'?p.photo.type+':'+p.photo.data.length+':'+p.photo.data.slice(-16):'';
@@ -6108,16 +6249,20 @@ function cuentaListo(){
 document.addEventListener('unitrack:cloud-ready',cuentaListo);
 document.addEventListener('unitrack:cloud-error',()=>{try{cuentaMount()}catch(e){}});
 (function boot(){
- let d=migrate(readLS(KEY)),migrated=false;
+ let d=borradoPendiente()?null:migrate(readLS(KEY)),migrated=false;/* con un borrado a medias no se cargan los datos */
  /* Migración del avance por carrera: antes de crear el primer historial se guarda un respaldo con los datos TAL COMO ESTABAN (aún sin tocar). */
  if(d&&d.progresoMig&&d.progresoMig.nuevo){const crudo=readLS(KEY);if(d.progresoMig.claves.length&&crudo)makeBackup('Antes de crear el historial de avance por carrera',true,{app:'planificador-universitario',version:2,data:crudo.data||crudo});delete d.progresoMig.nuevo}
- if(!d){const old=readLS(OLD_KEY);const m=migrate(old);if(m&&m.periods.length){makeBackup('Versión anterior (antes de migrar)',false,{app:'planificador-universitario',version:1,data:old});migrated=true}d=m}
+ if(!d&&!borradoPendiente()){const old=readLS(OLD_KEY);const m=migrate(old);if(m&&m.periods.length){makeBackup('Versión anterior (antes de migrar)',false,{app:'planificador-universitario',version:1,data:old});migrated=true}d=m}
  S=d||blank();delete S._migrated;
  pickPeriod(true);persist();
+ marcarDatosAnteriores();
  const last=getBackups().find(b=>b.auto);
  if((S.periods.length||S.activities.length)&&(!last||Date.now()-last.at>864e5))makeBackup('Copia automática diaria',true);
  applyTheme();
  pomInit();go();pomTitle();
+/* Fase 8: tras quitar o borrar, la app se recarga vacía y dice qué pasó (una sola vez); un borrado a medias se reanuda */
+try{const t=sessionStorage.getItem('planificador-universitario:datos-quitados');if(t){sessionStorage.removeItem('planificador-universitario:datos-quitados');setTimeout(()=>toast(t==='quitar'?'Tus datos se quitaron de este dispositivo y tu sesión se cerró. Siguen en tu cuenta: inicia sesión para recuperarlos.':'Se borraron los datos de este dispositivo.'),400)}}catch(e){}
+ if(borradoPendiente())setTimeout(()=>borrarDatosLocales('reanudar'),300);
  syncAll();document.querySelectorAll('#hSeg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.h==='1')===S.settings.hour12));
  $('hSeg').onclick=e=>{const b=e.target.closest('button');if(b)setHour12(b.dataset.h==='1')};
  if(migrated)msg('Tus datos se actualizaron','<p style="margin:0 0 8px">El planificador ahora funciona por períodos académicos. Tus materias anteriores se guardaron en el período «'+esc(MIGRACION_V1.name)+'».</p><p style="margin:0;color:var(--muted);font-size:14px">Puedes ajustar sus fechas en Períodos académicos. También se guardó una copia de la versión anterior en Configuración → Respaldos.</p>');
