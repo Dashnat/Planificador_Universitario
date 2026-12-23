@@ -60,7 +60,9 @@ test('las 20 paletas predeterminadas NO cambian: su borde es exactamente la mezc
 test('deriveTheme() solo añade --field-border: ninguna otra variable derivada cambia de nombre ni de lógica', () => {
   const claves = Object.keys(APP.deriveTheme(APP.THEMES[0].c));
   assert.equal(claves.filter(k => k === '--field-border').length, 1);
-  assert.equal(claves.length, 33 + 1, 'las 33 variables que ya existían + --field-border');
+  // Fase 6 añade --navic-blue/teal/amber/green (iconos de la barra; ver test_fase6_navegacion.mjs): 33 de siempre + --field-border + 4
+  assert.equal(claves.filter(k => k.startsWith('--navic-')).length, 4);
+  assert.equal(claves.length, 33 + 1 + 4, 'las 33 variables que ya existían + --field-border (Fase 5) + 4 de iconos de la barra (Fase 6)');
   assert.ok(claves.every(k => /^--[a-z0-9-]+$/.test(k)));
 });
 

@@ -54,6 +54,7 @@ nav a[aria-current=page]{background:var(--navselbg);color:var(--navselink)}
 .navfoot{margin-top:auto;padding:var(--space-3) var(--space-2) 0;font-size:var(--fs-xs);color:var(--navmuted)}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}nav{position:sticky;top:0;z-index:20;height:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px var(--space-2)}.brand,.navfoot{display:none}nav a{flex:none}}
 </style>
+<a class="saltar" id="skipLink" href="#contenido">Saltar al contenido</a>
 <div class="app">
 <nav id="nav" aria-label="Secciones">
  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/></svg></div><div><b>UniTrack</b><small id="navSub">Tu vida universitaria, bajo control.</small></div></div>
@@ -93,8 +94,8 @@ nav a[aria-current=page]{background:var(--navselbg);color:var(--navselink)}
 .empty{padding:40px 20px;text-align:center}
 .empty h2{font-size:var(--fs-2xl);margin-bottom:6px}.empty p{color:var(--muted);margin:0 auto var(--space-4);max-width:520px}
 </style>
-<div class="main">
- <div class="top"><h1 id="vTitle">Inicio</h1><div class="topr"><a href="#ayuda" class="tutbtn" id="gsBtn" data-gs title="Buscar en los recursos de la UNPHU">🔍 Buscar</a><button type="button" class="tutbtn" id="tutTop" data-tour="ctx" title="Tutorial de esta herramienta">❓ Tutorial<span id="tutTopN"></span></button><button type="button" class="tutbtn ntbell" id="ntBell" aria-haspopup="dialog" aria-label="Notificaciones" title="Centro de notificaciones">🔔<span class="ntn" id="ntN" hidden></span></button><label class="ps" id="psWrap">Período <select id="perSel" aria-label="Período académico seleccionado"></select><span id="psSt"></span></label><div class="seg" id="hSeg" role="group" aria-label="Formato de hora"><button type="button" data-h="1">12 h</button><button type="button" data-h="0">24 h</button></div></div></div>
+<main class="main" id="main">
+ <div class="top"><h1 id="vTitle" tabindex="-1">Inicio</h1><div class="topr"><a href="#ayuda" class="tutbtn" id="gsBtn" data-gs title="Buscar en los recursos de la UNPHU">🔍 Buscar</a><button type="button" class="tutbtn" id="tutTop" data-tour="ctx" title="Tutorial de esta herramienta">❓ Tutorial<span id="tutTopN"></span></button><button type="button" class="tutbtn ntbell" id="ntBell" aria-haspopup="dialog" aria-label="Notificaciones" title="Centro de notificaciones">🔔<span class="ntn" id="ntN" hidden></span></button><label class="ps" id="psWrap">Período <select id="perSel" aria-label="Período académico seleccionado"></select><span id="psSt"></span></label><div class="seg" id="hSeg" role="group" aria-label="Formato de hora"><button type="button" data-h="1">12 h</button><button type="button" data-h="0">24 h</button></div></div></div>
  <div class="sample" id="sampleBar"><span>Estás viendo datos de ejemplo generados a partir de la fecha de hoy. Tus propios datos no se tocan al borrarlos.</span><button class="btn" id="bSampleClear">Borrar datos de ejemplo</button></div>
 
 <style>
@@ -278,7 +279,7 @@ td .dot{display:inline-block;width:10px;height:10px;border-radius:var(--radius-x
  <section class="view" id="v-configuracion"></section>
  <section class="view" id="v-cuenta"></section>
  <section class="view" id="v-notificaciones"></section>
-</div>
+</main>
 </div>
 
 <style>
@@ -1236,10 +1237,16 @@ function slotFromClick(e,col){const r=col.getBoundingClientRect(),h=r.height/NS;
    ========================================================= */
 const ROUTES={inicio:'Inicio',calendario:'Mi calendario',horario:'Mi horario',periodos:'Períodos académicos',materias:'Materias',notas:'Calculadora de notas',asistencia:'Asistencia',ayuda:'Recursos UNPHU',pensum:'Mi pensum',actividades:'Mis tareas',estudio:'Estudio',configuracion:'Configuración',cuenta:'Mi cuenta',notificaciones:'Notificaciones'};
 let route='inicio';
-function go(){const h=location.hash.slice(1);route=ROUTES[h]?h:'inicio';render();window.scrollTo(0,0)}
+/* Pantallas que cuelgan de otra: la barra marca a la «madre» (aria-current="true") para que se sepa dónde se está. No son rutas nuevas. */
+const NAVCTX={notificaciones:'configuracion'};
+const navCtx=r=>NAVCTX[r]||r;
+/* Tras cambiar de pantalla el foco pasa al título (no al cargar la app, ni durante un tutorial o con un diálogo abierto) */
+function irAlTitulo(){if($('tour')||document.querySelector('dialog[open]'))return;const h=$('vTitle');if(h)h.focus({preventScroll:true})}
+let navN=0;
+function go(){const h=location.hash.slice(1);route=ROUTES[h]?h:'inicio';render();window.scrollTo(0,0);pomTitle();if(navN++)irAlTitulo()}
 window.addEventListener('hashchange',go);
 function render(){
- document.querySelectorAll('#nav a').forEach(a=>{if(a.dataset.r===route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ {const nc=navCtx(route);document.querySelectorAll('#nav a').forEach(a=>{if(a.dataset.r===nc)a.setAttribute('aria-current',nc===route?'page':'true');else a.removeAttribute('aria-current')})}
  $('vTitle').textContent=ROUTES[route];
  document.body.dataset.route=route;if(window.moreSync)moreSync();
  navSubUpdate();
@@ -1257,23 +1264,40 @@ function render(){
 /* ---------- barra inferior: hoja «Más» ---------- */
 (function(){
  const nav=$('nav'),btn=$('navMore');if(!nav||!btn)return;
- const sh=document.createElement('div');sh.id='moreSheet';sh.setAttribute('role','menu');
+ const mq=matchMedia('(max-width:900px)');
+ /* Es una lista de enlaces a pantallas, no un menú de comandos: región de navegación con nombre. Va justo después de la barra en el DOM, así Tab pasa de «Más» a sus enlaces. */
+ const sh=document.createElement('div');sh.id='moreSheet';sh.setAttribute('role','navigation');sh.setAttribute('aria-label','Más secciones');
  nav.querySelectorAll('a.mo').forEach(a=>{const c=a.cloneNode(true);c.classList.remove('mo');sh.appendChild(c)});
- document.body.appendChild(sh);
+ nav.insertAdjacentElement('afterend',sh);
  const back=document.createElement('div');back.id='moreBack';back.hidden=true;document.body.appendChild(back);
- window.openMore=function(on){on=!!on;sh.classList.toggle('on',on);back.hidden=!on;btn.setAttribute('aria-expanded',String(on))};
- btn.onclick=()=>openMore(!sh.classList.contains('on'));
+ let porUsuario=false;/* abierta con el botón (no por un tutorial): solo entonces se cierra al sacar el foco */
+ window.openMore=function(on){on=!!on;sh.classList.toggle('on',on);back.hidden=!on;btn.setAttribute('aria-expanded',String(on));if(!on)porUsuario=false};
+ const fuera=e=>porUsuario&&e.relatedTarget&&e.relatedTarget!==btn&&!sh.contains(e.relatedTarget);
+ btn.onclick=()=>{const abrir=!sh.classList.contains('on');openMore(abrir);if(abrir){porUsuario=true;const t=sh.querySelector('a[aria-current]')||sh.querySelector('a');if(t)t.focus({preventScroll:true})}};
  back.onclick=()=>openMore(false);
- sh.addEventListener('click',e=>{if(e.target.closest('a'))openMore(false)});
- document.addEventListener('keydown',e=>{if(e.key==='Escape')openMore(false)});
+ sh.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;openMore(false);if(a.dataset.r===route)irAlTitulo()});
+ sh.addEventListener('focusout',e=>{if(fuera(e))openMore(false)});
+ btn.addEventListener('focusout',e=>{if(fuera(e))openMore(false)});
+ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!sh.classList.contains('on'))return;const dentro=sh.contains(document.activeElement)||document.activeElement===btn;openMore(false);if(dentro)btn.focus()});
  nav.addEventListener('click',e=>{if(e.target.closest('a'))openMore(false)});
  window.addEventListener('hashchange',()=>openMore(false));
+ /* al pasar a escritorio con la hoja abierta: nada queda abierto, ni el fondo ni aria-expanded */
+ /* …y si el foco estaba en la hoja o en «Más» (que en escritorio no se ven), pasa al mismo destino de la barra lateral en vez de perderse */
+ let ultimo=null;/* el navegador puede quitar el foco del elemento oculto antes del aviso de cambio de ancho: se recuerda el último enfocado en la hoja o en «Más» */
+ const marca=e=>{ultimo=e.target},suelta=e=>{if(e.relatedTarget)ultimo=null};
+ sh.addEventListener('focusin',marca);btn.addEventListener('focusin',marca);sh.addEventListener('focusout',suelta);btn.addEventListener('focusout',suelta);
+ document.addEventListener('pointerdown',e=>{if(!sh.contains(e.target)&&!btn.contains(e.target))ultimo=null},true);
+ const alAncho=()=>{if(mq.matches)return;const ae=document.activeElement,f=ae&&ae!==document.body?ae:ultimo,a=f&&sh.contains(f)?f.closest('a'):null,enMas=f===btn;ultimo=null;openMore(false);
+  const d=a?nav.querySelector('a[data-r="'+a.dataset.r+'"]'):enMas?nav.querySelector('a[aria-current]'):null;if(d)d.focus({preventScroll:true})};
+ if(mq.addEventListener)mq.addEventListener('change',alAncho);else if(mq.addListener)mq.addListener(alAncho);
  window.moreSync=function(){
-  const secondary=['periodos','materias','notas','asistencia','pensum','estudio','ayuda','configuracion','cuenta'];
-  sh.querySelectorAll('a').forEach(a=>{if(a.dataset.r===route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  if(secondary.includes(route))btn.setAttribute('aria-current','true');else btn.removeAttribute('aria-current');
+  const secondary=['periodos','materias','notas','asistencia','pensum','estudio','ayuda','configuracion','cuenta'],c=navCtx(route);
+  sh.querySelectorAll('a').forEach(a=>{if(a.dataset.r===c)a.setAttribute('aria-current',c===route?'page':'true');else a.removeAttribute('aria-current')});
+  if(secondary.includes(c))btn.setAttribute('aria-current','true');else btn.removeAttribute('aria-current');
  };
 })();
+/* Enlace de salto: no cambia el hash (la ruta es el hash); lleva el foco a la pantalla activa */
+{const sk=$('skipLink');if(sk)sk.addEventListener('click',e=>{e.preventDefault();const v=document.querySelector('.view.on')||$('main');if(v){v.setAttribute('tabindex','-1');v.focus()}})}
 
 /* =========================================================
    Compartir un horario por enlace (sin cuentas)
@@ -1351,7 +1375,7 @@ function pomSave(){try{localStorage.setItem(POMK,JSON.stringify({mode:pom.mode,l
 let pomAC=null,pomIv=0;
 function pomBeep(){try{pomAC=pomAC||new (window.AudioContext||window.webkitAudioContext)();[0,.25,.5].forEach(t=>{const o=pomAC.createOscillator(),g=pomAC.createGain();o.frequency.value=t===.5?988:784;o.connect(g);g.connect(pomAC.destination);g.gain.setValueAtTime(.0001,pomAC.currentTime+t);g.gain.exponentialRampToValueAtTime(.25,pomAC.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,pomAC.currentTime+t+.2);o.start(pomAC.currentTime+t);o.stop(pomAC.currentTime+t+.22)})}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
 function studyLog(min,sub){S.study.log.push({date:todayS(),min:Math.max(1,Math.min(600,Math.round(min))),sub:sub||''});S.updatedAt=Date.now();persist();push()}
-function pomTitle(){document.title=pom.running?pomFmt(pomLeft())+' · '+POM_N[pom.mode]+' — UniTrack':'UniTrack · Planificador universitario'}
+function pomTitle(){document.title=pom.running?pomFmt(pomLeft())+' · '+POM_N[pom.mode]+' — UniTrack':ROUTES[route]+' · UniTrack'}
 function pomDraw(){
  const t=$('pomT');if(t){t.textContent=pomFmt(pomLeft());const b=$('pomGo');if(b)b.textContent=pom.running?'Pausar':(pomLeft()<pomDur(pom.mode)?'Continuar':'Iniciar');
   const f=$('pomFill');if(f)f.style.width=(100-pomLeft()/pomDur(pom.mode)*100)+'%'}
@@ -3871,9 +3895,25 @@ function deriveTheme(c){
  v['--green']=sg;v['--red']=sr;v['--amber']=sa;
  v['--green-l']=sgl;v['--red-l']=srl;v['--amber-l']=sal;
  v['--redt']=dark?'#fecaca':'#7f1d1d';v['--ambt']=dark?'#fde68a':'#7a4a00';
- v['--nav']=c.nav;const ni=onTop(c.nav,cmix(c.ink,'#000000',.15),'#f8fafc');
- v['--navink']=ni;{let t=.38,nm=cmix(ni,c.nav,t);while(t>0&&ctr(nm,c.nav)<4.5){t=Math.max(0,t-.04);nm=cmix(ni,c.nav,t)}v['--navmuted']=nm}v['--navhov']=cmix(ni,c.nav,.9);
- const ndark=lum(c.nav)<.3;{const nsb=ndark?cmix(ni,c.nav,.84):cmix(c.acc,c.nav,.86);let nsi=ndark?ni:(ctr(c.acc,c.nav)>3?c.acc:cmix(c.acc,'#000000',.35));for(let i=0;i<16&&ctr(nsi,nsb)<4.5;i++)nsi=cmix(nsi,ndark?'#ffffff':'#000000',.1);v['--navselbg']=nsb;v['--navselink']=nsi}
+ v['--nav']=c.nav;let ni=onTop(c.nav,cmix(c.ink,'#000000',.15),'#f8fafc');
+ /* Fase 6 · tinta de la barra con respaldo: si ninguna de las dos de siempre llega a 4.5:1 sobre --nav (barra de tono medio, o tinta casi igual a la barra),
+    se usa negro o blanco, el que más contraste: uno de los dos SIEMPRE supera 4.58:1 sobre cualquier color. En las 20 paletas no se activa. */
+ if(ctr(ni,c.nav)<4.5)ni=onTop(c.nav,'#000000','#ffffff');
+ v['--navink']=ni;{let t=.38,nm=cmix(ni,c.nav,t);while(t>0&&ctr(nm,c.nav)<4.5){t=Math.max(0,t-.04);nm=cmix(ni,c.nav,t)}v['--navmuted']=nm}
+ /* Fase 6 · «barra oscura» = su tinta es más clara que la barra (antes: luminancia < .3). Coinciden en las 20 paletas; difieren en barras de tono medio, donde la regla
+    antigua llevaba la tinta del seleccionado hacia el lado equivocado y no llegaba a 4.5:1. La usan el fondo al pasar el cursor y el destino actual. */
+ const ndark=lum(ni)>lum(c.nav);
+ /* Fase 6 · fondo al pasar el cursor: un 10 % de la tinta sobre la barra ACERCA el fondo al texto; si eso baja de 4.5:1 (tinta justo por encima de 4.5:1), el 10 % va hacia el
+    extremo contrario a la tinta (negro si la tinta es clara, blanco si es oscura): el texto gana contraste en vez de perderlo. Si con un 10 % el fondo apenas se distingue de la barra
+    (<1.1:1, p. ej. rojos saturados), se sube hasta un 30 % en pasos de 5 %. En las 20 paletas no se activa. */
+ {let nh=cmix(ni,c.nav,.9);if(ctr(ni,nh)<4.5){const ex=ndark?'#000000':'#ffffff';for(let t=.1;t<=.3001;t+=.05){nh=cmix(c.nav,ex,t);if(ctr(nh,c.nav)>=1.1)break}}v['--navhov']=nh}
+ /* Fase 6 · iconos de la barra: el color de su categoría con un 18 % de --navink (lo mismo que antes hacía el CSS con color-mix); solo si no llega a 3:1 (WCAG 1.4.11) sobre la barra
+    Y sobre su fondo al pasar el cursor, se acerca a --navink en pasos de 4 %. Termina siempre: --navink cumple. --teal no depende del tema (mismo valor que su :root). */
+ {const nh=v['--navhov'],ic=col=>{let t=.18,k=cmix(col,ni,t);while(t<1&&Math.min(ctr(k,c.nav),ctr(k,nh))<3){t=Math.min(1,t+.04);k=cmix(col,ni,t)}return k};
+  v['--navic-blue']=ic(acc);v['--navic-teal']=ic('#0f9d94');v['--navic-amber']=ic(sa);v['--navic-green']=ic(sg)}
+ {const nsb=ndark?cmix(ni,c.nav,.84):cmix(c.acc,c.nav,.86);let nsi=ndark?ni:(ctr(c.acc,c.nav)>3?c.acc:cmix(c.acc,'#000000',.35));for(let i=0;i<16&&ctr(nsi,nsb)<4.5;i++)nsi=cmix(nsi,ndark?'#ffffff':'#000000',.1);
+  /* Fase 6: el icono del destino actual usa --navselink; si los 16 pasos no bastan, negro o blanco (≥4.58:1 sobre cualquier fondo). En las 20 paletas no se activa. */
+  if(ctr(nsi,nsb)<4.5)nsi=onTop(nsb,'#000000','#ffffff');v['--navselbg']=nsb;v['--navselink']=nsi}
  /* portada: el texto se elige contra el peor punto del degradado; si ningún texto llega a 4.5:1, solo los extremos que se PINTAN se alejan del texto (los colores guardados no cambian) */
  {const fh=ink=>{let h1=c.hero,h2=c.hero2,n=0;const to=ctr(ink,'#000000')>ctr(ink,'#ffffff')?'#000000':'#ffffff';for(let i=0;i<24;i++){if(ctr(ink,h1)>=4.5&&ctr(ink,h2)>=4.5&&ctr(ink,cmix(h1,h2,.5))>=4.5)break;if(ctr(ink,h1)<4.5)h1=cmix(h1,to,.06);if(ctr(ink,h2)<4.5)h2=cmix(h2,to,.06);if(ctr(ink,cmix(h1,h2,.5))<4.5){h1=cmix(h1,to,.06);h2=cmix(h2,to,.06);n++}n++}return {ink,h1,h2,n}};
   const fa=fh('#ffffff'),fb=fh('#0f172a'),H=fa.n<=fb.n?fa:fb;v['--hero1']=H.h1;v['--hero2']=H.h2;v['--heroink']=H.ink}
@@ -6349,10 +6389,10 @@ body.wzon{overflow:hidden}
 /* Inicio igual en móvil y web */
 .hub .nvonly,.hub .nvall{display:none}.hubg h3{display:none}.hubg,.tiles{display:contents}.hub:not(:has(.tile:not(.nvonly))){display:none}.hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0}
 /* --- Pulido visual global --- */
-#nav a[data-r]{--ic:var(--blue)}
-#nav a[data-r=periodos],#nav a[data-r=pensum],#nav a[data-r=ayuda],#moreSheet a[data-r=periodos],#moreSheet a[data-r=pensum],#moreSheet a[data-r=ayuda]{--ic:var(--teal)}
-#nav a[data-r=notas],#nav a[data-r=estudio],#moreSheet a[data-r=notas],#moreSheet a[data-r=estudio]{--ic:var(--amber)}
-#nav a[data-r=asistencia],#nav a[data-r=actividades],#moreSheet a[data-r=asistencia]{--ic:var(--green)}
+#nav a[data-r]{--ic:var(--blue);--nic:var(--navic-blue)}
+#nav a[data-r=periodos],#nav a[data-r=pensum],#nav a[data-r=ayuda],#moreSheet a[data-r=periodos],#moreSheet a[data-r=pensum],#moreSheet a[data-r=ayuda]{--ic:var(--teal);--nic:var(--navic-teal)}
+#nav a[data-r=notas],#nav a[data-r=estudio],#moreSheet a[data-r=notas],#moreSheet a[data-r=estudio]{--ic:var(--amber);--nic:var(--navic-amber)}
+#nav a[data-r=asistencia],#nav a[data-r=actividades],#moreSheet a[data-r=asistencia]{--ic:var(--green);--nic:var(--navic-green)}
 #moreSheet a[data-r]{--ic:var(--blue)}
 #moreSheet a[data-r=periodos],#moreSheet a[data-r=pensum],#moreSheet a[data-r=ayuda]{--ic:var(--teal)}
 #moreSheet a[data-r=notas],#moreSheet a[data-r=estudio]{--ic:var(--amber)}
@@ -6777,6 +6817,53 @@ table.nt tr.ntmsg td{padding:0 var(--space-2) var(--space-2);border-top:0}
 .cmfile{position:relative}
 .cmfile>input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
 .cmfile:has(>input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+</style>
+<style id="fase6css">
+/* Fase 6 · navegación, accesibilidad y responsive. Solo variables del tema (--navink, --navselink, --navselbg, --panel, --line…):
+   acompaña a las 20 paletas y a los 7 colores editables sin colores fijos. */
+/* Enlace de salto: fuera de pantalla hasta que recibe el foco */
+.saltar{position:fixed;top:var(--space-2);left:var(--space-2);z-index:100;transform:translateY(calc(-100% - var(--space-4)));padding:var(--space-2) var(--space-4);border-radius:var(--radius-md);background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow-2);font-weight:600;font-size:var(--fs-md);text-decoration:none}
+.saltar:focus{transform:none}
+/* Destinos programáticos del foco (título y pantalla activa): contenedores, no controles; sin aro */
+html body :is(#vTitle,.view[tabindex="-1"]):focus-visible{outline:none}
+/* Foco de la barra: el aro azul fijo no se distinguía sobre barras oscuras (1,4–2,4:1). --navink es la tinta que deriveTheme() ya garantiza sobre --nav (≥4,5:1) y se distingue también del fondo del ítem seleccionado */
+html body :is(#nav a,#nav .navmore,#nav .tutbtn):focus-visible{outline-color:var(--navink)}
+/* Iconos de la barra: --navic-* los calcula deriveTheme() (color de la categoría con un 18 % de --navink, más tinta solo si hace falta para 3:1 sobre la barra y sobre su
+   fondo al pasar el cursor). La categoría de cada destino se asigna en las reglas de --ic/--nic de arriba; color-mix es solo el valor de reserva antes de aplicar el tema. */
+#nav a[data-r] svg{color:var(--nic,color-mix(in srgb,var(--ic) 82%,var(--navink)))}
+/* Pantalla que cuelga de otra (Notificaciones → Configuración): misma marca que la página actual */
+nav a[aria-current=true]{background:var(--navselbg);color:var(--navselink);box-shadow:inset 3px 0 0 var(--navselink)}
+#nav a[data-r][aria-current=true] svg{color:var(--navselink)}
+#moreSheet a[aria-current=true]{background:var(--navselbg);color:var(--navselink);font-weight:600}
+#moreSheet.on a[data-r][aria-current=true]{background:var(--navselbg);border-color:var(--navselink)}
+@media(max-width:900px){nav a[aria-current=true]{box-shadow:inset 0 3px 0 var(--navselink)}#moreSheet.on a[data-r][aria-current=true]{box-shadow:var(--shadow-1),inset 0 3px 0 var(--navselink)}}
+/* Barra lateral: si no cabe, se ve que hay más (sombra en el borde que oculta contenido) y el scroll es fino */
+@media(min-width:901px){
+nav{scrollbar-width:thin;background:
+ linear-gradient(var(--nav) 30%,transparent) 0 0/100% 32px no-repeat local,
+ linear-gradient(transparent,var(--nav) 70%) 0 100%/100% 32px no-repeat local,
+ radial-gradient(farthest-side at 50% 0,color-mix(in srgb,var(--navink) 26%,transparent),transparent) 0 0/100% 10px no-repeat scroll,
+ radial-gradient(farthest-side at 50% 100%,color-mix(in srgb,var(--navink) 26%,transparent),transparent) 0 100%/100% 10px no-repeat scroll,
+ var(--nav)}
+}
+/* Pantallas bajas: se usa el objetivo compacto aprobado en la Fase 3 (--tap-target-dense) y se aprieta la cabecera; siguen los 13 destinos */
+@media(min-width:901px) and (max-height:830px){
+nav{padding-block:var(--space-2);gap:0}
+nav a{min-height:var(--tap-target-dense)}
+.brand{padding-bottom:var(--space-2)}
+.navfoot{padding-top:var(--space-1)}
+}
+/* Barra inferior en pantallas muy estrechas: celdas según su contenido, para no recortar «Mi calendario» (el mínimo táctil se conserva) */
+@media(max-width:380px){nav a,.navmore{flex:1 1 auto;min-width:var(--tap-target)}}
+/* Hoja «Más»: nunca más alta que el espacio libre sobre la barra; en horizontal, 5 columnas */
+@media(max-width:900px){
+#moreSheet.on{max-height:calc(100vh - 68px - env(safe-area-inset-bottom) - var(--space-4));max-height:calc(100dvh - 68px - env(safe-area-inset-bottom) - var(--space-4));overflow:auto;overscroll-behavior:contain}
+}
+@media(max-width:900px) and (max-height:500px){
+#moreSheet.on{grid-template-columns:repeat(5,minmax(0,1fr))}
+#moreSheet.on a[data-r]{padding-block:var(--space-2)}
+#moreSheet.on a[data-r] svg{width:32px;height:32px;padding:7px}
+}
 </style>
 </body>
 </html>
