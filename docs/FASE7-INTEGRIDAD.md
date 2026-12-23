@@ -1,0 +1,40 @@
+# Fase 7 · Integridad funcional y flujos académicos
+
+Correcciones en `index.html` (más `sw.js` → `plan-v72`, para que los navegadores que ya tienen la app guardada reciban la corrección de pérdida de datos). Sin cambios en Firebase, reglas, autenticación, sincronización, estructura de datos ni claves de `localStorage`; sin cambios visuales. No se tocaron los datos de los pensums.
+
+## Problemas corregidos
+
+| # | Problema (reproducido) | Causa | Corrección |
+|---|---|---|---|
+| 1 | **Editar una materia borraba su asistencia.** Al cambiar el nombre, el horario, el profesor… se perdían los registros de asistencia (`att`), las horas por clase (`attH`) y el límite de faltas personalizado (`attLim`). Con la sincronización activa, el borrado se propagaba a los otros dispositivos. | El envío del formulario (`$('form').onsubmit`) reemplazaba la materia por lo que lee el formulario y solo copiaba de vuelta `grades` y `lit`. | Se combina la materia guardada con lo del formulario (`Object.assign`): todo lo que el formulario no muestra se conserva. Una materia de ejemplo editada pasa a ser de la persona (como ya pasaba). La edición de un borrador al duplicar un período combina igual. |
+| 2 | **Las copias de materias arrastraban resultados.** Duplicar una materia, «Copiar de otro período» y «Duplicar período» copiaban notas, literal y asistencia: el índice contaba dos veces los créditos (3 → 6 con una sola materia) y la asistencia de la copia mostraba faltas de fechas del período original. | `iDup` y `buildDrafts()` clonaban la materia completa. | Nueva `subCopia(s)`, usada por los tres: copia los datos de clase (nombre, código, sección, profesor, aula, créditos, sesiones con id nuevo, modalidad, color, límite de faltas) y deja vacíos notas, literal y asistencia. Las actividades copiadas con «Duplicar período» se siguen reenlazando con la materia copiada. |
+| 3 | **Rangos numéricos con el año en un solo extremo** («29/12/2026 al 04/01», «29/12 al 04/01/2027»): se guardaba una fecha suelta y el resto quedaba en el título («Receso: al 04/01»); un rango al revés o con una fecha inexistente («05/03/2026 al 02/03», «29/12/2026 al 31/02», «30/02 al 04/03/2027») se importaba como fecha suelta en vez de rechazarse. | El patrón numérico de `parseCal()` exigía año en los dos extremos. | Mismas reglas de año que los rangos con nombre de mes (`calYears`): el año escrito rige el rango y el otro extremo cae en el año siguiente (o anterior) si cruza diciembre–enero; el rango se valida entero y, si una fecha no existe o el final es anterior, la línea se rechaza con su motivo. El extremo sin año debe escribirse con «/». Sin año en ninguno de los dos extremos sigue sin reconocerse (día/mes o mes/día es ambiguo). **Fracciones y cantidades:** un «d/m» sin año solo es el final de un rango si tiene forma de fecha (día 1–31, mes 1–12) y no va seguido de una palabra de cantidad (día, horas, minutos, puntos, créditos, «de la…», «del», %…). «05/02/2027 a 1/2 día», «28/04/2027 - 3/4 de la nota» o «05/02/2027 a 10/15» se importan como fecha suelta con el resto en el título, igual que antes de la Fase 7. Una línea sin título sigue informándose como «rango detectado sin título» (regla de siempre). |
+
+El antecedente de rangos diciembre–enero con nombre de mes («del 29 de diciembre al 4 de enero», con o sin años) **ya estaba resuelto** y cubierto por `tests/importer/test_parsecal.py`; se comprobó de nuevo (también «29 dic – 4 ene», guion largo, «del … del 2026 al … del 2027»).
+
+## Comprobado sin cambios (funciona)
+- **Horario:** `conflicts()` no marca choque cuando una sesión termina justo cuando empieza otra; un minuto de solape, mismo inicio o una dentro de otra sí. Mismo día/otro día correctos. El formulario avisa del choque al guardar.
+- **Comparador:** `cmpGen()` nunca ofrece combinaciones con choques (también contra las materias fijas del período) y respeta el borde exacto.
+- **Períodos:** eliminar mueve el período con sus materias y actividades a la papelera; restaurar lo deja exactamente igual; eliminar una materia deja sus actividades sin materia (no huérfanas).
+- **Notas:** `ntCalc()` (final = suma de los 4 acumulados, literal por la escala), `honorsCalc()` y `penBase()` (una materia del horario no se suma también desde el pensum); una materia eliminada sale de los acumulados; cambiar créditos se refleja; la proyección (`nt.sim`) vive solo en memoria y no modifica las notas.
+- **Respaldos:** exportar → modificar → «Reemplazar todo» recupera períodos, materias, actividades, fechas académicas, configuración, estudio y comparador idénticos, con una copia previa; un respaldo inválido no cambia nada; el respaldo exportado siempre vuelve a validar.
+- **Calendario institucional:** se mantiene separado del personal (pruebas de `tests/institucional`); no se tocó.
+
+## Inventario (dónde vive cada módulo, todo en `index.html` salvo lo indicado)
+Inicio `VIEWS.inicio` · Calendario `VIEWS.calendario`, `parseCal()`, `S.acad`, `INST` · Horario `VIEWS.horario`, `timeGrid()`, `conflicts()` · Períodos `VIEWS.periodos`, `openPer()`, `openDup()`, `deletePeriod()`, `restoreTrash()` · Materias `VIEWS.materias`, `openForm()`/`readForm()`, `openInfo()`, `openCopy()`, `buildDrafts()`, `subCopia()` · Notas `VIEWS.notas`, `ntCalc()`, `honorsCalc()`, `penBase()` · Asistencia `attDates()`, `attStats()` · Pensum `VIEWS.pensum`, `penSim()` (simulador de trayectoria), `js/pensum-personal.js` · Tareas `VIEWS.actividades`, `openAct()`, `actGuardar()` · Estudio (Pomodoro `pom*`, `S.study`) · Recursos UNPHU `VIEWS.ayuda` (biblioteca `LIB`) · Configuración y respaldos `exportObj()`, `validateImport()`, `makeBackup()` · Comparador `cmp*` (`cmpGen()`, `cmpApply()`, lectores de texto/PDF) · Exportar horario PNG/PDF, enlace para compartir (`shEnc`/`shDec`/`shClean`).
+
+## Pensums: revisión estructural (sin modificar datos)
+Sobre los 27 pensums de `LIB_DATA` (25 en estado `extraido` y 2 de `referencia`, ninguno verificado oficialmente):
+- Sin códigos repetidos ni ciclos de prerrequisitos.
+- 148 referencias a laboratorios con sufijo `-L` que no existen como asignatura propia: es la convención de la app (`baseCode()` quita el sufijo), no un error.
+- **Posibles inconsistencias, pendientes de validación institucional:** `pen-vet-1` BIO-250 pide BIO-101 (no está en ese pensum); `pen-sis-1` INF-379 e INF-381 piden INF-270 (no está); `pen-por-1` ELT-003 (período 6) pide PSI-318, también del período 6. La app ignora un prerrequisito inexistente al calcular qué se puede cursar (no bloquea), pero lo muestra en la ficha.
+
+## Pruebas
+- `tests/app/test_fase7_integridad.py` (navegador, 16): editar materia (asistencia y horario), tres tipos de copia, eliminar materia/período y restaurar, recorridos A–E (comenzar un período, seguimiento académico, organización personal, modificaciones, respaldo), respaldo inválido, bordes del horario y del comparador; todas comprueban además las invariantes (identificadores únicos, relaciones válidas, respaldo reimportable). Contra la versión anterior (Fase 6), 5 de ellas fallan: las de los problemas 1 y 2.
+- `tests/importer/test_parsecal.py`: +5 pruebas del problema 3 (año en un solo extremo, rangos inválidos rechazados, los ocho casos obligatorios con y sin título, fracciones y cantidades que siguen siendo fecha suelta, formato sin año que sigue sin reconocerse).
+
+## Límites y decisiones
+- Una copia no lleva notas ni asistencia: si alguien quería conservarlas en la copia, ya no ocurre (es lo que evita el doble conteo). La materia original no cambia.
+- Repetir una materia en otro período con el mismo código cuenta ambas en el índice; cómo trata la UNPHU una materia repetida no está documentado en la app, así que no se cambió.
+- Los registros de asistencia de fechas que quedan fuera del período (si se acortan sus fechas) o en días que ya no tienen clase se siguen contando: reflejan clases reales y no hay una regla que diga lo contrario.
+- No se probó con Firebase real ni en dos dispositivos; las pruebas de sincronización del proyecto (`tests/firebase`) pasan. La corrección 1 evita que una edición borre la asistencia en los demás dispositivos.

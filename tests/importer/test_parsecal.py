@@ -148,6 +148,64 @@ class ReglasDeAnio(unittest.TestCase):
                 self.assertEqual(r['items'], [])
                 self.assertEqual(r['rejected'][0]['reason'], motivo)
 
+    def test_formato_numerico_con_anio_en_un_solo_extremo(self):
+        """Fase 7: antes el extremo sin año se perdía y el rango quedaba como una fecha suelta (con «al 04/01» en el título)."""
+        casos = [('Receso: 29/12/2026 al 04/01', ('2026-12-29', '2027-01-04')), ('Receso: 29/12 al 04/01/2027', ('2026-12-29', '2027-01-04')),
+                 ('Receso: 28/02/2027 al 03/03', ('2027-02-28', '2027-03-03')), ('Receso: 02/03 - 06/03/2027', ('2027-03-02', '2027-03-06')),
+                 ('Receso: 15/12/2027 hasta 29/02', ('2027-12-15', '2028-02-29')), ('Receso: 29/12/26 al 04/01', ('2026-12-29', '2027-01-04'))]
+        for t, esperado in casos:
+            with self.subTest(t=t):
+                r = parse(t)
+                self.assertEqual([(i['date'], i['endDate']) for i in r['items']], [esperado])
+                self.assertEqual(r['items'][0]['title'], 'Receso')
+                self.assertEqual(r['rejected'], [])
+        for t, motivo in (('Receso: 05/03/2026 al 02/03', 'el final es anterior al inicio'), ('Receso: 29/12/2026 al 31/02', 'la fecha final no existe'),
+                          ('Receso: 30/02 al 04/03/2027', 'la fecha inicial no existe')):
+            with self.subTest(t=t):
+                r = parse(t)
+                self.assertEqual(r['items'], [], 'un rango imposible no se degrada a fecha suelta')
+                self.assertEqual(r['rejected'][0]['reason'], motivo)
+
+    def test_una_fraccion_o_cantidad_tras_la_fecha_no_es_un_rango(self):
+        """Fase 7: «1/2 día», «3/4 de la nota» o «10/15» (mes 15) no son el final de un rango: la fecha se importa suelta y el resto queda en el
+        título, exactamente como antes de la Fase 7 (comparado con la versión anterior)."""
+        casos = [('Charla: 05/02/2027 a 1/2 día', 'Charla: a 1/2 día', '2027-02-05'), ('Examen: 28/04/2027 - 3/4 de la nota', 'Examen: - 3/4 de la nota', '2027-04-28'),
+                 ('Pago: 05/02/2027 a 10/15', 'Pago: a 10/15', '2027-02-05'), ('Taller: 05/02/2027 a 3/4 horas', 'Taller: a 3/4 horas', '2027-02-05'),
+                 ('Nota: 05/02/2027 - 50%', 'Nota: - 50%', '2027-02-05')]
+        for t, titulo, fecha in casos:
+            with self.subTest(t=t):
+                r = parse(t)
+                self.assertEqual([(i['title'], i['date'], i['endDate']) for i in r['items']], [(titulo, fecha, '')])
+                self.assertEqual(r['rejected'], [])
+
+    def test_casos_obligatorios_de_rangos_numericos(self):
+        """Los ocho casos pedidos: con título se importan o se rechazan con su motivo; sin título, cualquier rango se informa como «sin título» (regla de siempre)."""
+        con_titulo = {'29/12/2026 al 04/01': ('2026-12-29', '2027-01-04'), '29/12 al 04/01/2027': ('2026-12-29', '2027-01-04'),
+                      '05/03/2026 al 02/03': 'el final es anterior al inicio', '29/12/2026 al 31/02': 'la fecha final no existe',
+                      '30/02 al 04/03/2027': 'la fecha inicial no existe'}
+        for t, esperado in con_titulo.items():
+            with self.subTest(t=t):
+                r = parse('Receso: ' + t)
+                if isinstance(esperado, tuple):
+                    self.assertEqual([(i['title'], i['date'], i['endDate']) for i in r['items']], [('Receso',) + esperado])
+                    self.assertEqual(r['rejected'], [])
+                else:
+                    self.assertEqual(r['items'], [], 'un rango claramente identificado e inválido no se degrada a fecha suelta')
+                    self.assertEqual(r['rejected'][0]['reason'], esperado)
+                sin = parse(t)
+                self.assertEqual(sin['items'], [])
+                self.assertEqual(sin['rejected'][0]['reason'], 'rango detectado sin título' if isinstance(esperado, tuple) else esperado)
+
+    def test_formato_numerico_sin_anio_sigue_sin_reconocerse(self):
+        """Sin año en ninguno de los dos extremos, «04/01» puede ser 4 de enero o 1 de abril: no se adivina (como antes)."""
+        for t in ('Receso: 29/12 al 04/01', 'Pago: 05/02'):
+            with self.subTest(t=t):
+                self.assertEqual(parse(t)['items'], [])
+
+    def test_formato_numerico_con_anio_en_el_final_fija_el_anio_siguiente(self):
+        r = parse('Receso: 29/12 al 04/01/2027\nPago de cuota: 5 de febrero')
+        self.assertEqual([(i['title'], i['date']) for i in r['items']], [('Receso', '2026-12-29'), ('Pago de cuota', '2027-02-05')])
+
     def test_f_nunca_se_inventan_fechas(self):
         """Ninguna entrada imposible produce un evento con fecha: ni el inicio, ni el final, ni una fecha corregida."""
         malas = ['Receso: del 29 de febrero al 1 de marzo de 2027', 'Receso: del 31 de abril al 2 de mayo de 2027',
