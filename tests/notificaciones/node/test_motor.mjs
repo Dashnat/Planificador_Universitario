@@ -501,3 +501,18 @@ test('programar() encadena las llamadas: dos cambios seguidos no dejan programad
   soltar(); await Promise.all([a, b]);
   assert.deepEqual(fin, [1, 2], 'se ejecutan en orden y la última lista es la que queda');
 });
+
+test('fechas de la UNPHU: apagadas por defecto; un solo aviso el día antes, que cambia si cambian las fechas', () => {
+  const unphu = [{ id: 'a', titulo: '1er. Pago', dia: MARTES, tipo: 'Último día' }, { id: 'b', titulo: 'Retiro de asignaturas', dia: MARTES, tipo: 'Empieza' }, { id: 'c', titulo: 'Sin fecha', dia: 'x', tipo: '' }];
+  const con = activa({ unphu: { on: true } });
+  const avisos = (p, fs) => N.calcular(est({ subjects: [], unphu: fs }), p, dia(LUNES, 0), dia(MARTES, 23));
+  assert.equal(N.prefsDefecto().unphu.on, false);
+  assert.deepEqual(avisos(activa(), unphu), []);
+  const r = avisos(con, unphu);
+  assert.equal(r.length, 1); assert.equal(r[0].cuando, dia(LUNES, 9)); assert.equal(r[0].ruta, '#unphu');
+  assert.match(r[0].cuerpo, /2 fechas/); assert.match(r[0].cuerpo, /1er\. Pago/);
+  assert.equal(avisos(con, unphu)[0].id, r[0].id, 'el mismo aviso no se repite');
+  assert.notEqual(avisos(con, unphu.slice(0, 1))[0].id, r[0].id);
+  assert.deepEqual(avisos(con, undefined), [], 'sin calendario no hay avisos');
+  assert.deepEqual(avisos({ ...con, on: false }, unphu), [], 'manda el interruptor general');
+});

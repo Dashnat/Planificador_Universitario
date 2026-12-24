@@ -32,7 +32,7 @@ el portapapeles y Firebase funcionan como en un navegador. `js/android.js` (iner
 |---|---|
 | `capacitor.config.json` | `appId com.unitrack.app`, nombre `UniTrack`, `webDir www`, esquema https, splash, barras del sistema, icono de notificaciones |
 | `package.json` / `package-lock.json` | Solo herramientas de empaquetado (Capacitor 8, esbuild, firebase, fuente Inter). La web no las necesita |
-| `scripts/android/construir-web.mjs` | Genera `www/` (sin CDN) |
+| `scripts/android/construir-web.mjs` | Genera `www/` (sin CDN); incluye el calendario institucional publicado y comprueba su huella |
 | `scripts/android/compilar-apk.mjs` | Revisa SDK y Java, sincroniza y compila el APK de prueba |
 | `scripts/android/generar-recursos.ps1` | Regenera iconos y splash desde `icon-512.png` (opcional; ya están generados) |
 | `js/android.js` | Puente nativo: botón Atrás, enlaces externos, guardar archivos, tocar notificaciones |

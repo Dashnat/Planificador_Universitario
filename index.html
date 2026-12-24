@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="UniTrack">
 <meta name="claude:search" content="UniTrack: planificador universitario permanente para organizar toda la carrera: períodos académicos (semestres, trimestres, cuatrimestres o personalizados), materias con horario semanal de lunes a domingo y detector automático de choques de horario. Incluye calendario con vistas diaria, semanal, mensual y anual, actividades como exámenes y entregas, y respaldos en JSON. Parecido a una agenda estudiantil o un armador de horarios de inscripción.">
-<meta name="unitrack-version" content="plan-v76">
+<meta name="unitrack-version" content="plan-v77">
 <!-- media="print" + onload: la hoja se aplica al llegar, sin frenar el arranque. Si Google Fonts no responde, la app abre con la letra del sistema. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -1506,6 +1506,7 @@ table.nt td.nLitC::before{flex:1 0 100%}
 @keyframes exito{from{transform:scale(.6);opacity:0}65%{transform:scale(1.15);opacity:1}}
 .esp,.con-esp::before,.sy-chip[data-estado=sincronizando]::before{content:'';box-sizing:border-box;display:inline-block;flex:none;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;background:none;animation:f3spin .7s linear infinite}
 .instnote .esp,.con-esp::before{margin-right:var(--space-2);vertical-align:-2px}
+.iecons{margin-top:14px;scroll-margin-top:84px}.iecons h3>label:last-child{margin-left:0;font:inherit;color:inherit}.iecons .r{white-space:normal;max-width:40vw}.iecons #ieQ{width:100%;margin-bottom:var(--space-2)}.iecons p{margin:0 0 var(--space-1);font-size:var(--fs-sm)}.iedisc{margin:0 0 var(--space-3)}.iedisc ul{margin:var(--space-1) 0;padding-left:20px}.iedisc a{color:inherit}
 .sy-chip[data-estado=sincronizando]::before{width:12px;height:12px;margin:-2px} /* ocupa lo mismo que el punto: el chip no salta */
 /* «Más» crece desde su botón y los cuadros suben un poco; al cerrar no se espera nada */
 #moreSheet.on{transform-origin:calc(100% - 32px) 100%;animation:hoja-ent var(--dur-base) var(--ease-out)}
@@ -2048,6 +2049,10 @@ const INST_URL_DEFAULT='https://raw.githubusercontent.com/Dashnat/Planificador_U
 const INST_AUTO_MS=6*36e5,INST_THROTTLE_MS=6e5;/* actualización automática: como mucho cada 6 h (el servidor cambia una vez al día) y nunca más de una vez cada 10 min */
 const INST_CACHE_KEY='planificador-universitario:inst-v1';
 const INST_SCHEMA='unphu-calendar/1';
+/* Distribución central (Fase 11): la dirección puede ser también un manifiesto «unphu-calendar-feed/1» (versión, huella y archivo): así solo se descarga el calendario cuando cambia.
+   INST_PROPIO es la copia que viaja con la app (el sitio web o el paquete de Android): da fechas desde la primera apertura y si la dirección central falla.
+   Al activar Firebase Hosting solo cambia INST_URL_DEFAULT (docs/FASE11-CALENDARIO-INSTITUCIONAL.md). */
+const INST_FEED='unphu-calendar-feed/1',INST_PROPIO='./data/calendar/publicado/manifest.json';
 const INST_MAX_BYTES=2e6,INST_MAX_EVENTS=5000,INST_TIMEOUT=10000;
 const _inA=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 /* Los seis apartados oficiales de la página del calendario: [clave, nombre, patrón del nombre completo, color propio]. El extractor guarda el apartado en
@@ -2075,6 +2080,15 @@ const onColor=c=>{const v=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(x=
 const _instStr=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n):'';
 const _instUrl=v=>{const s=_instStr(v,500);return /^https:\/\/[^\s]+$/i.test(s)?s:''};
 const _instDate=v=>typeof v==='string'&&pd(v)?v:'';
+const _instHora=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?v:'';
+/* Dos fuentes oficiales con fechas distintas: se guardan todas con su fuente y no se elige ninguna. null si no hay al menos dos fechas. */
+function instDisc(d){
+ if(!d||typeof d!=='object'||(d.field!=='start'&&d.field!=='end')||!Array.isArray(d.values))return null;
+ const vs=d.values.slice(0,6).map(v=>({date:_instDate(v&&v.date),source:_instStr(v&&v.source,120),url:_instUrl(v&&v.url)})).filter(v=>v.date&&v.source).sort((a,b)=>a.date.localeCompare(b.date));
+ return new Set(vs.map(v=>v.date)).size>1?{field:d.field,values:vs,note:_instStr(d.note,300)}:null;
+}
+/* SHA-256 en hexadecimal ('' si el navegador no lo ofrece: entonces bastan las demás comprobaciones). */
+async function instHuella(t){try{return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return ''}}
 /* generatedAt → milisegundos UTC (NaN si no cumple el formato estricto o si algún componente no existe). No usa Date.parse. */
 function instGenMs(s){
  if(typeof s!=='string')return NaN;
@@ -2111,7 +2125,7 @@ function instValidate(raw){
   let end=e.end==null||e.end===''?'':_instDate(e.end);
   if(e.end!=null&&e.end!==''&&!end)return sk('fecha de fin no válida');
   if(end&&end<start)return sk('el fin es anterior al inicio');
-  if(end===start)end='';
+  const disc=instDisc(e.discrepancy);if(end===start||(disc&&disc.field==='end'))end='';
   if(e.affectsClasses!=null&&typeof e.affectsClasses!=='boolean')return sk('affectsClasses debe ser verdadero o falso');
   if(ids.has(id)){dups.push({id,reason:'id repetido'});return}
   const category=_instStr(e.category,120),k=_inA(title)+'|'+start+'|'+end+'|'+_inA(category);
@@ -2120,7 +2134,7 @@ function instValidate(raw){
   const c=instCat(category,_instStr(e.section,160)),yr=Number.isInteger(e.year)&&e.year>=1990&&e.year<=2100?e.year:+start.slice(0,4);
   events.push({id,title,category,catKey:c.key,catLabel:c.label,color:c.color,section:_instStr(e.section,160),period:_instStr(e.period,120),start,end,year:yr,
    sourceUrl:_instUrl(e.sourceUrl),pdfUrl:_instUrl(e.pdfUrl),extractedAt:_instDate(e.extractedAt),publishedAt:_instDate(e.publishedAt),
-   status:e.status==='validated'?'validated':'pending',affectsClasses:e.affectsClasses===true});
+   status:e.status==='validated'&&!disc?'validated':'pending',affectsClasses:e.affectsClasses===true,startTime:_instHora(e.startTime),endTime:_instHora(e.endTime),note:_instStr(e.note,300),disc});
  });
  if(!events.length)return Object.assign(bad('Ningún evento del archivo es válido.'),{skipped,dups});
  return {ok:true,error:'',events,skipped,dups,meta:{version:ver,generatedAt:gen,generatedAtMs:genMs,sourceName:_instStr(src.name,120),sourceUrl:_instUrl(src.url),pdfUrl:_instUrl(src.pdfUrl)}};
@@ -2128,14 +2142,14 @@ function instValidate(raw){
 /* Compara dos listas: nuevos, modificados y eliminados (por id). */
 function instDiff(a,b){
  const ma=new Map((a||[]).map(e=>[e.id,e])),mb=new Map((b||[]).map(e=>[e.id,e]));
- const sig=e=>JSON.stringify([e.title,e.category,e.section,e.period,e.start,e.end,e.status,e.affectsClasses,e.sourceUrl,e.pdfUrl]);
+ const sig=e=>JSON.stringify([e.title,e.category,e.section,e.period,e.start,e.end,e.status,e.affectsClasses,e.sourceUrl,e.pdfUrl,e.startTime,e.endTime,e.note,e.disc]);
  const d={nuevos:[],modificados:[],eliminados:[]};
  mb.forEach((e,id)=>{if(!ma.has(id))d.nuevos.push(id);else if(sig(ma.get(id))!==sig(e))d.modificados.push(id)});
  ma.forEach((e,id)=>{if(!mb.has(id))d.eliminados.push(id)});
  return d;
 }
 const INST={
- st:'not_configured',cur:null,meta:null,fetchedAt:'',err:null,diff:null,busy:false,tried:false,manual:false,skipped:0,dups:0,lastAuto:0,retryMs:2000,
+ st:'not_configured',cur:null,meta:null,fetchedAt:'',err:null,diff:null,busy:false,tried:false,manual:false,skipped:0,dups:0,lastAuto:0,retryMs:2000,origen:'',raw:null,habia:false,
  /* ¿Toca actualizar sola? Sin copia guardada, o con una de más de 6 h; y nunca dos intentos automáticos seguidos en menos de 10 min. */
  due(){if(!this.url())return false;const t=Date.parse(this.fetchedAt||'');return(!this.cur||isNaN(t)||t>Date.now()||Date.now()-t>INST_AUTO_MS)&&Date.now()-this.lastAuto>INST_THROTTLE_MS},
  /* Una petición: devuelve el texto o lanza {kind,msg,code}. Solo HTTPS (o localhost en desarrollo); sin credenciales ni caché del navegador. */
@@ -2153,15 +2167,17 @@ const INST={
   return txt;
  },
  url(){try{const c=window.PLANIFICADOR_CONFIG,u=c&&typeof c.calendarioInstitucionalUrl==='string'?c.calendarioInstitucionalUrl:INST_URL_DEFAULT;return /^https:\/\/[^\s]+$/i.test(u)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(u)?u:''}catch(e){return ''}},
+ /* La copia propia solo acompaña a la dirección de fábrica: si alguien configura otra (o ninguna), se respeta tal cual. Desde disco (file:) no se puede leer. */
+ propio(){try{const c=window.PLANIFICADOR_CONFIG;return c&&typeof c.calendarioInstitucionalUrl==='string'||!/^https?:$/.test(location.protocol)?'':new URL(INST_PROPIO,location.href).href}catch(e){return ''}},
  validate:instValidate,
  events(){return this.cur?this.cur.events:[]},
  /* Eventos que cubren el día s. */
  on(s){return this.events().filter(e=>e.start<=s&&s<=(e.end||e.start))},
  /* Primer evento validado que suspende clases ese día (o null). Solo cuentan los marcados affectsClasses. */
- offOn(s){return this.events().find(e=>e.status==='validated'&&e.affectsClasses&&e.start<=s&&s<=(e.end||e.start))||null},
+ offOn(s){return this.events().find(e=>e.status==='validated'&&e.affectsClasses&&!e.disc&&e.start<=s&&s<=(e.end||e.start))||null},
  /* Lee la copia guardada (clave aparte). Si está dañada o es de otra dirección, se ignora. */
  loadCache(){
-  this.cur=null;this.meta=null;this.fetchedAt='';this.diff=null;
+  this.cur=null;this.meta=null;this.fetchedAt='';this.diff=null;this.habia=false;
   const u=this.url();if(!u){this.st='not_configured';return}
   this.st='idle';
   try{
@@ -2172,35 +2188,61 @@ const INST={
   }catch(e){}
  },
  saveCache(payload){try{localStorage.setItem(INST_CACHE_KEY,JSON.stringify({v:1,url:this.url(),fetchedAt:this.fetchedAt,payload}));return true}catch(e){return false}},
+ /* get() con un reintento, solo si el servidor tardó o falló por su lado (5xx); un 404, un JSON malo o la falta de red no se reintentan */
+ async bajar(u){try{return await this.get(u)}catch(e){if(e&&(e.kind==='timeout'||(e.kind==='http'&&e.code>=500))){await new Promise(z=>setTimeout(z,this.retryMs));return this.get(u)}throw e}},
+ /* Lo que hay en una dirección: el calendario o, si es un manifiesto, el calendario que indica (entero y con su huella). null = es la versión que ya se tiene. */
+ async traer(u){
+  const mal=msg=>({kind:'invalid',msg}),leer=t=>{try{return JSON.parse(t)}catch(e){throw mal('El archivo no es un JSON válido.')}};
+  const m=leer(await this.bajar(u));if(!m||m.schema!==INST_FEED)return m;
+  const c=m.calendar||{},ms=instGenMs(c.generatedAt);
+  if(typeof c.path!=='string'||!/^\w[\w.\-]*\.json$/.test(c.path)||isNaN(ms)||!/^[0-9a-f]{64}$/.test(c.sha256))throw mal('El manifiesto del calendario no es válido.');
+  if(this.meta&&ms<this.meta.generatedAtMs)throw {kind:'stale',msg:'La versión recibida es más antigua que la guardada.'};
+  if(this.meta&&ms===this.meta.generatedAtMs&&c.version===this.meta.version)return null;
+  let t;try{t=await this.bajar(new URL(c.path,u).href)}catch(e){throw e&&e.code===404?mal('La versión nueva todavía no está completa.'):e}
+  const h=await instHuella(t);if(h&&h!==c.sha256)throw mal('El calendario llegó incompleto o alterado.');
+  const d=leer(t);if(!d||d.version!==c.version||d.generatedAt!==c.generatedAt)throw mal('El calendario no corresponde a su manifiesto.');
+  return d;
+ },
+ /* Valida lo recibido y, solo si todo está bien, lo pone en uso. */
+ async tomar(u){
+  const raw=await this.traer(u);if(raw===null){if(!this.raw)this.diff=instDiff(this.events(),this.events());return}
+  const v=instValidate(raw);if(!v.ok)throw {kind:'invalid',msg:v.error};
+  /* Se compara el instante real (números), nunca el texto. Una respuesta rechazada no toca la copia guardada. */
+  if(this.cur&&this.meta){
+   if(v.meta.generatedAtMs<this.meta.generatedAtMs)throw {kind:'stale',msg:'La versión recibida es más antigua que la guardada.'};
+   if(v.meta.generatedAtMs===this.meta.generatedAtMs&&instSig(v)!==instSig(this.cur))throw {kind:'inconsistent',msg:'La respuesta tiene la misma fecha de generación pero un contenido distinto.'};
+  }
+  this.habia=!!this.cur;this.diff=instDiff(this.events(),v.events);
+  this.cur=v;this.meta=v.meta;this.skipped=v.skipped.length;this.dups=v.dups.length;this.raw=raw;
+ },
  /* Descarga, valida y, solo si todo está bien, reemplaza la copia. Ante cualquier fallo se conserva la última versión válida. */
  async refresh(manual){
   const u=this.url();
   if(!u){this.st='not_configured';this.cur=null;return this.st}
   if(this.busy)return this.st;
   if(!manual){if(!this.due())return this.st;this.lastAuto=Date.now()}/* automática: solo si toca; la pedida por la persona siempre se hace */
-  this.busy=true;const n0=this.events().length;this.st='loading';this.err=null;this.manual=!!manual;if(manual)instPaint(true);
-  let chg=false;
+  this.busy=true;const e0=this.events(),n0=e0.length,p=this.propio();this.st='loading';this.err=null;this.manual=!!manual;this.raw=null;if(manual)instPaint(true);
+  let chg=false,propia=false,ep=null;
+  const leerPropia=async()=>{try{await this.tomar(p);propia=true;ep=null}catch(e){ep=e}};/* sin copia propia, o más antigua que la que ya se tiene: decide la dirección central */
+  if(p)await leerPropia();
   try{
    if(typeof navigator!=='undefined'&&navigator.onLine===false)throw {kind:'offline',msg:'Sin conexión a internet.'};
-   let txt;
-   try{txt=await this.get(u)}
-   catch(e){/* un reintento, solo si el servidor tardó o falló por su lado (5xx); un 404, un JSON malo o la falta de red no se reintentan */
-    if(e&&(e.kind==='timeout'||(e.kind==='http'&&e.code>=500))){await new Promise(z=>setTimeout(z,this.retryMs));txt=await this.get(u)}else throw e}
-   let raw;try{raw=JSON.parse(txt)}catch(e){throw {kind:'invalid',msg:'El archivo no es un JSON válido.'}}
-   const v=instValidate(raw);if(!v.ok)throw {kind:'invalid',msg:v.error};
-   /* Se compara el instante real (números), nunca el texto. Una respuesta rechazada no toca la copia guardada. */
-   if(this.cur&&this.meta){
-    if(v.meta.generatedAtMs<this.meta.generatedAtMs)throw {kind:'stale',msg:'La versión recibida es más antigua que la guardada.'};
-    if(v.meta.generatedAtMs===this.meta.generatedAtMs&&instSig(v)!==instSig(this.cur))throw {kind:'inconsistent',msg:'La respuesta tiene la misma fecha de generación pero un contenido distinto.'};
+   /* La dirección central manda. Si todavía no tiene nada (404) o lo que tiene es más antiguo que la copia propia, vale la propia. */
+   try{await this.tomar(u);this.origen='central'}
+   catch(e){
+    /* Un corte de un instante no puede dejar sin calendario a quien todavía no tiene ninguno: la copia propia se pide otra vez. */
+    if(ep&&ep.kind==='network'&&!this.cur){await new Promise(z=>setTimeout(z,this.retryMs));await leerPropia()}
+    if(ep&&!this.cur&&ep.kind!=='unpublished'&&e&&e.kind==='unpublished')throw ep;/* «no se ha publicado» no sería cierto */
+    if(!propia||!e||(e.kind!=='unpublished'&&e.kind!=='stale'))throw e;this.origen='propio';
    }
-   this.diff=instDiff(this.cur?this.cur.events:[],v.events);
-   this.cur=v;this.meta=v.meta;this.skipped=v.skipped.length;this.dups=v.dups.length;
-   chg=!!(this.diff.nuevos.length||this.diff.modificados.length||this.diff.eliminados.length);
-   this.fetchedAt=new Date().toISOString();this.saveCache(raw);this.st='ok';
+   this.fetchedAt=new Date().toISOString();this.st='ok';
   }catch(e){
    this.err={kind:e&&e.kind||'network',msg:e&&e.msg||'No se pudo actualizar.'};
    this.st=this.cur?'cached':'error';
   }
+  if(this.raw)this.saveCache(this.raw);
+  else if(this.st==='ok')try{const c=JSON.parse(localStorage.getItem(INST_CACHE_KEY));if(c&&c.url===u){c.fetchedAt=this.fetchedAt;localStorage.setItem(INST_CACHE_KEY,JSON.stringify(c))}}catch(e){}
+  if(this.raw){this.raw=null;const d=instDiff(e0,this.events());chg=!!(d.nuevos.length||d.modificados.length||d.eliminados.length)}
   this.busy=false;this.tried=true;
   /* Silencioso: nunca hay avisos ni cuadros. Se vuelve a dibujar solo si cambió algo visible (o lo pidió la persona). */
   instPaint(!!manual||chg||this.events().length!==n0);return this.st;
@@ -2310,7 +2352,7 @@ const navCtx=r=>NAVCTX[r]||r;
 /* Tras cambiar de pantalla el foco pasa al título (no al cargar la app, ni durante un tutorial o con un diálogo abierto) */
 function irAlTitulo(){if($('tour')||document.querySelector('dialog[open]'))return;const h=$('vTitle');if(h)h.focus({preventScroll:true})}
 let navN=0;
-function go(){const h=location.hash.slice(1);route=ROUTES[h]?h:'inicio';render();window.scrollTo(0,0);pomTitle();if(navN++)irAlTitulo()}
+function go(){let h=location.hash.slice(1);const un=h==='unphu';if(un){cal.mode='acad';h='calendario';history.replaceState(null,'','#calendario')}route=ROUTES[h]?h:'inicio';render();window.scrollTo(0,0);if(un){const c=document.querySelector('.iecons');if(c)c.scrollIntoView()}pomTitle();if(navN++)irAlTitulo()}
 window.addEventListener('hashchange',go);
 function render(){
  {const nc=navCtx(route);document.querySelectorAll('#nav a').forEach(a=>{if(a.dataset.r===nc)a.setAttribute('aria-current',nc===route?'page':'true');else a.removeAttribute('aria-current')})}
@@ -3116,6 +3158,9 @@ const viewInicio0=()=>{
  /* próximos 30 días */
  const nx30=S.activities.filter(a=>(a.endDate||a.date)>=t&&a.date<=addDays(t,30)&&!(a.date<=t&&t<=(a.endDate||a.date))).sort((a,b)=>a.date.localeCompare(b.date)||(a.start??-1)-(b.start??-1)).slice(0,8);
  h+=`<div class="card b-px"><h3>Próximos 30 días <a class="btn sm" href="#actividades">Ver todas</a></h3><ul class="items">${nx30.length?nx30.map(itemAct).join(''):'<li class="none">No hay actividades programadas.</li>'}</ul><button class="btn sm" data-a="newAct" style="margin-top:8px">Agregar actividad</button></div>`;
+ /* UNPHU: solo lo de las próximas dos semanas y solo si hay algo */
+ const un=instHitos(t,addDays(t,14),instVis().map(a=>a.e));
+ if(un.length)h+=`<div class="card b-px b-un"><h3>Fechas de la UNPHU <a class="btn sm" href="#unphu">${un.length>4?'Ver todas':'Ver calendario'}</a></h3><ul class="items">${un.slice(0,4).map(instHitoFila).join('')}</ul></div>`;
  /* año */
  const y=hy??d0.getFullYear(),N=isLeap(y)?366:365,y0=y+'-01-01',y1=y+'-12-31';
  const inY=sortedPeriods().filter(q=>q.start<=y1&&q.end>=y0).sort((a,b)=>a.start.localeCompare(b.start));
@@ -3128,13 +3173,14 @@ const viewInicio0=()=>{
 };
 VIEWS.inicio=viewInicio0;
 $('v-inicio').onclick=e=>{
- const b=e.target.closest('[data-a],[data-act],[data-sub],[data-per],[data-per-h],[data-day],[data-wk],[data-yr]');if(!b)return;
+ const b=e.target.closest('[data-a],[data-act],[data-sub],[data-per],[data-per-h],[data-day],[data-wk],[data-yr],[data-ie]');if(!b)return;
  const D=b.dataset;
+ if(D.ie){openIe(D.ie);return}
  if(D.act){openAct(S.activities.find(a=>a.id===D.act));return}
  if(D.sub){openInfo(D.sub);return}
  if(D.per){setPeriod(D.per);render();return}
  if(D.perH){setPeriod(D.perH);location.hash='horario';return}
- if(D.day){cal.view='day';cal.date=D.day;location.hash='calendario';return}
+ if(D.day){cal.mode='personal';cal.view='day';cal.date=D.day;location.hash='calendario';return}
  if(D.wk!=null){hw=D.wk==='0'?0:hw+ +D.wk;render();return}
  if(D.yr!=null){hy=D.yr==='0'?null:(hy??new Date().getFullYear())+ +D.yr;render();return}
  const a=D.a;
@@ -3212,6 +3258,7 @@ function dayInfoHTML(s){
  <div><h3>Períodos en esta fecha</h3>${ps.length?`<ul class="items">${ps.map(p=>`<li><button data-per="${esc(p.id)}"><span class="dot" style="background:${p.color}"></span><span><span class="t" style="display:block">${esc(p.name)}</span><span class="m">Semana ${Math.floor(diff(p.start,s)/7)+1} de ${Math.ceil((diff(p.start,p.end)+1)/7)}</span></span><span class="r">${stBadge(p)}</span></button></li>`).join('')}</ul>`:'<p class="muted" style="margin:0;font-size:14px">Ningún período académico incluye esta fecha.</p>'}</div>
  ${noClass(s)?`<div class="note">Día sin clases: hay un feriado o vacaciones registrados${INST.offOn(s)?' (UNPHU: '+esc(INST.offOn(s).title)+')':''}.</div>`:''}
  <div><h3>Actividades</h3>${acts.length?`<ul class="items">${acts.map(itemAct).join('')}</ul>`:'<p class="muted" style="margin:0;font-size:14px">Sin actividades.</p>'}<button class="btn sm" data-a="newAct" style="margin-top:8px">Agregar actividad este día</button></div>
+ ${(()=>{const h=instHitos(s,s,instVis().map(a=>a.e));return h.length?`<div><h3>Fechas de la UNPHU</h3><ul class="items">${h.map(instHitoFila).join('')}</ul></div>`:''})()}
  <div><h3>Clases (${cl.length})</h3>${cl.length?`<ul class="items">${cl.map(c=>`<li><button data-sub="${esc(c.sub.id)}"><span class="dot" style="background:${c.sub.color}"></span><span><span class="t" style="display:block">${esc(c.sub.name)}</span><span class="m">${esc(c.p.name)}</span></span><span class="r">${fmt(c.x.start)}<br>${fmt(c.x.end)}</span></button></li>`).join('')}</ul>`:'<p class="muted" style="margin:0;font-size:14px">Sin clases.</p>'}</div></div>`;
 }
 VIEWS.calendario=()=>{
@@ -3256,7 +3303,25 @@ $('aeType').innerHTML=Object.entries(ACT).map(([k,v])=>`<option value="${k}">${v
 cal.mode='personal';
 const acHidden=()=>new Set(S.settings.acHide||[]);
 const acSrc=()=>{const v=S.settings.acSrc;/* sin eventos UNPHU no hay selector de fuente: se ignora un filtro guardado para no esconder las fechas personales */return INST.events().length&&(v==='unphu'||v==='personal')?v:'all'};
-const instAd=e=>({id:e.id,title:e.title,type:'otro',color:e.color,date:e.start,endDate:e.end,note:'',inst:true,e});
+/* Último día que puede ocupar un evento: con una fecha en discrepancia se cubren todas las posibles (marcadas como «por confirmar»). */
+const instUlt=e=>e.disc?[e.end,...e.disc.values.map(v=>v.date)].sort().pop():e.end;
+const instAd=e=>({id:e.id,title:e.title,type:'otro',color:e.color,date:e.start,endDate:instUlt(e),note:'',inst:true,e});
+/* Días que importan de cada evento entre a y b: el primero, el último y, si las fuentes no coinciden, cada fecha posible (duda). */
+const instHitos=(a,b,evs)=>evs.flatMap(e=>{const d=e.disc,h=d?d.values.map(v=>({d:v.date,e,t:d.field==='end'?'Último día':'Fecha',duda:true})):[];
+ if(!d||d.field!=='start')h.push({d:e.start,e,t:e.end||d?'Empieza':''});
+ if(e.end)h.push({d:e.end,e,t:'Último día'});
+ return h}).filter(h=>a<=h.d&&h.d<=b).sort((x,y)=>x.d.localeCompare(y.d)||x.e.title.localeCompare(y.e.title));
+const instFila=(e,sub,der)=>`<li><button type="button" data-ie="${esc(e.id)}" title="${esc(e.title)}"><span class="dot" style="background:${e.color}"></span><span><span class="t" style="display:block">${esc(e.title)}</span><span class="m">${esc(sub)}</span></span><span class="r">${der}</span></button></li>`;
+const instHitoFila=h=>{const n=diff(todayS(),h.d);return instFila(h.e,[h.t+(h.duda?(h.t?' ':'')+'sin confirmar':''),instCatTxt(h.e)].filter(Boolean).join(' · '),(n===0?'Hoy':n===1?'Mañana':n>1?'En '+n+' días':'')+'<br>'+esc(medDate(h.d)))};
+/* Consulta del calendario de la UNPHU: sin texto, lo próximo; con texto, todas las fechas que lo contienen (también las de categorías ocultas). */
+let ieQ='';
+function instConsulta(){
+ const q=_dk(ieQ).split(' ').filter(Boolean);
+ if(!q.length){const h=instHitos(todayS(),addDays(todayS(),60),instVis().map(a=>a.e)).slice(0,8);return h.length?`<ul class="items">${h.map(instHitoFila).join('')}</ul>`:'<p class="muted">No hay fechas de la UNPHU en los próximos 60 días con las categorías elegidas.</p>'}
+ const r=INST.events().filter(e=>{const t=_dk([e.title,e.section,e.period,instCatTxt(e),e.note].join(' '));return q.every(x=>t.includes(x))}).sort((a,b)=>a.start.localeCompare(b.start));
+ return `<p class="muted" role="status">${r.length?pl(r.length,'fecha encontrada','fechas encontradas')+(r.length>40?': se muestran las primeras 40':''):'Ninguna fecha coincide. Prueba con otra palabra, como «pago» o «retiro».'}</p>${r.length?`<ul class="items">${r.slice(0,40).map(e=>instFila(e,[instCatTxt(e),e.period].filter(Boolean).join(' · '),esc(acRange(instAd(e))).replace(/ (–|o) /,'<br>$1 '))).join('')}</ul>`:''}`;
+}
+$('v-calendario').addEventListener('input',e=>{if(e.target.id==='ieQ'){ieQ=e.target.value;$('ieR').innerHTML=instConsulta()}});
 const instVis=()=>{if(acSrc()==='personal')return [];const hh=new Set(S.settings.acHideInst||[]);return INST.events().filter(e=>!hh.has(e.catKey)).map(instAd)};
 /* Texto de la categoría que se muestra: el apartado oficial con su nombre de la página; para «Otras», el nombre original que trae el evento. */
 const instCatTxt=e=>e.catKey===INST_OTRAS[0]?(e.category||'Sin categoría'):e.catLabel;
@@ -3274,12 +3339,12 @@ function dupBuild(){
  S.acad.forEach(a=>{const es=m.get(_dk(a.title)+'|'+a.date);if(!es)return;DUP.p.set(a.id,es.map(e=>e.title));es.forEach(e=>(DUP.i.get(e.id)||DUP.i.set(e.id,[]).get(e.id)).push(a.title))});
 }
 const dupTag=(a,txt)=>{const l=(a.inst?DUP.i:DUP.p).get(a.id);return l?` <span class="src dup" title="${esc(txt+' «'+l[0]+'»'+(l.length>1?' y '+(l.length-1)+' más':''))}">Posible coincidencia</span>`:''};
-const acBtn=(a,s,mix)=>{const c=a.color||ACT[a.type][1],pre=a.endDate&&diff(a.date,a.endDate)>14?(s===a.date?'▶ ':'■ '):'';
+const acBtn=(a,s,mix)=>{const c=a.color||ACT[a.type][1],pre=a.endDate&&diff(a.date,a.endDate)>14?(s===a.date?'▶ ':'■ '):'',duda=a.inst&&a.e.disc&&(a.e.disc.field==='start'||s!==a.date);/* día que solo da una de las fuentes */
  const lab=a.inst?'<b class="src u" title="UNPHU">U</b>':(mix?'<b class="src p" title="Personal">P</b>':'');
- return `<button type="button" class="ae${a.inst?' inst':''}" ${a.inst?'data-ie':'data-ae'}="${esc(a.id)}"${a.inst?` aria-label="UNPHU: ${esc(a.title)} (${esc(instCatTxt(a.e))})" title="${esc(instCatTxt(a.e))}"`:''}${(a.inst?DUP.i:DUP.p).has(a.id)?' data-dup="1"':''} style="border-color:${c};background:${tint(c,.14)}">${lab}${pre}${esc(a.title)}</button>`};
+ return `<button type="button" class="ae${a.inst?' inst':''}" ${a.inst?'data-ie':'data-ae'}="${esc(a.id)}"${a.inst?` aria-label="UNPHU: ${esc(a.title)} (${esc(instCatTxt(a.e))})${duda?', fecha por confirmar':''}" title="${esc(instCatTxt(a.e))}${duda?' · Fecha por confirmar':''}"`:''}${(a.inst?DUP.i:DUP.p).has(a.id)?' data-dup="1"':''} style="border-color:${c};background:${tint(c,.14)}">${lab}${pre}${duda?'(?) ':''}${esc(a.title)}</button>`};
 const acItem=a=>{const c=a.color||ACT[a.type][1];
  if(a.inst){const e=a.e,sub=[e.section,e.period].filter(Boolean).join(' · ');
-  return `<li data-ie="${esc(a.id)}"><span class="muted">${esc(acRange(a))}</span><span><b>${esc(a.title)}</b> <span class="src u">UNPHU</span>${dupTag(a,'Posible coincidencia con tu fecha personal')}${e.affectsClasses&&e.status==='validated'?' <span class="src nc">Sin clases</span>':''}${e.status!=='validated'?' <span class="src pend">Sin validar</span>':''}${sub?'<br><span class="muted" style="font-size:13px">'+esc(sub)+'</span>':''}</span><span class="tg" style="background:${c};color:${onColor(c)}">${esc(instCatTxt(e))}</span></li>`}
+  return `<li data-ie="${esc(a.id)}"><span class="muted">${esc(acRange(a))}</span><span><b>${esc(a.title)}</b> <span class="src u">UNPHU</span>${dupTag(a,'Posible coincidencia con tu fecha personal')}${e.affectsClasses&&e.status==='validated'?' <span class="src nc">Sin clases</span>':''}${e.status!=='validated'?' <span class="src pend">Sin validar</span>':''}${e.disc?' <span class="src pend">Fecha por confirmar</span>':''}${sub?'<br><span class="muted" style="font-size:13px">'+esc(sub)+'</span>':''}</span><span class="tg" style="background:${c};color:${onColor(c)}">${esc(instCatTxt(e))}</span></li>`}
  return `<li data-ae="${esc(a.id)}"><span class="muted">${esc(acRange(a))}</span><span><b>${esc(a.title)}</b> <span class="src p">Personal</span>${dupTag(a,'Posible coincidencia con la fecha de UNPHU')}${a.note?'<br><span class="muted" style="font-size:13px">'+esc(a.note)+'</span>':''}</span><span class="tg" style="background:${c}">${ACT[a.type][0]}</span></li>`};
 /* Aviso del estado del calendario institucional */
 function instNote(){
@@ -3289,7 +3354,7 @@ function instNote(){
  if(s==='not_configured')t=`El calendario institucional todavía no está conectado a esta app. Consulta el ${lk} y agrega tus fechas con «Importar calendario» o una por una.`;
  else if(s==='loading')t='<i class="esp" aria-hidden="true"></i>Actualizando el calendario de la UNPHU…';
  else if(s==='idle'){t=`Calendario de la UNPHU sin cargar todavía. Verifica siempre en el ${lk}.`;b=btn('Cargar')}
- else if(s==='ok'){const d=INST.manual&&INST.diff,ch=d&&(d.nuevos.length||d.modificados.length||d.eliminados.length)?` Cambios: ${d.nuevos.length} nuevas, ${d.modificados.length} modificadas, ${d.eliminados.length} eliminadas.`:'';t=`Calendario UNPHU versión ${esc(m.version)}: ${pl(INST.events().length,'fecha','fechas')}, actualizado el ${fd}.${ch} Verifica siempre en el ${lk}.`;b=btn('Actualizar')}
+ else if(s==='ok'){const d=(INST.manual||INST.habia)&&INST.diff,ch=d&&(d.nuevos.length||d.modificados.length||d.eliminados.length)?` Cambios: ${d.nuevos.length} nuevas, ${d.modificados.length} modificadas, ${d.eliminados.length} eliminadas.`:'';t=`Calendario UNPHU versión ${esc(m.version)}: ${pl(INST.events().length,'fecha','fechas')}, ${INST.origen==='propio'?'publicado el '+medDate(m.generatedAt.slice(0,10)):'actualizado el '+fd}.${ch} Verifica siempre en el ${lk}.`;b=btn('Actualizar')}
  else if(s==='cached'){t=`Mostrando la última copia guardada del calendario UNPHU (versión ${esc(m.version)}${fd?', '+fd:''}).${INST.err?' No se pudo actualizar: '+esc(INST.err.msg):''} Verifica en el ${lk}.`;b=btn('Reintentar')}
  else{t=`No se pudo cargar el calendario de la UNPHU${INST.err?': '+esc(INST.err.msg):'.'} Tus fechas personales no se ven afectadas. Consulta el ${lk}.`;b=btn('Reintentar')}
  return `<div class="instnote" role="status"><span>${t}</span>${b}</div>`;
@@ -3297,9 +3362,12 @@ function instNote(){
 function openIe(id){
  const e=INST.events().find(x=>x.id===id);if(!e)return;
  const L=(k,v)=>v===''||v==null?'':`<li><b>${k}:</b> ${esc(v)}</li>`,a=(u,t)=>u?`<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a></li>`:'';
- msg(e.title,`<p class="muted" style="margin-top:0">Fecha institucional de la UNPHU. Es solo de lectura: se actualiza desde la fuente y no se edita ni se elimina aquí.</p>${(()=>{dupBuild();const l=DUP.i.get(e.id);return l?`<p class="muted dupnote">Posible coincidencia con tu fecha personal «${esc(l[0])}»${l.length>1?' y '+(l.length-1)+' más':''}. Se conservan ambas; no se fusionan.</p>`:''})()}<ul class="hl">${L('Categoría',instCatTxt(e))}${e.catKey==='otras'?L('Grupo','Otras'):L('Categoría original',e.category&&e.category!==e.catLabel?e.category:'')}${L('Sección del documento',e.section)}${L('Período académico',e.period)}${L('Fecha',acRange({date:e.start,endDate:e.end}))}${L('Año',e.year)}${L('Suspende clases',e.affectsClasses?'Sí':'No')}${L('Validación',e.status==='validated'?'Validado':'Sin validar')}${L('Extraído el',e.extractedAt?medDate(e.extractedAt):'')}${L('Publicado el',e.publishedAt?medDate(e.publishedAt):'')}</ul><ul class="hl">${a(e.sourceUrl,'Abrir la fuente oficial')}${a(e.pdfUrl,'Abrir el PDF original')}${a(INST_OFICIAL,'Calendario oficial de la UNPHU')}</ul>`,[{t:'Cerrar',pri:true}]);
+ msg(e.title,`<p class="muted" style="margin-top:0">Fecha institucional de la UNPHU. Es solo de lectura: se actualiza desde la fuente y no se edita ni se elimina aquí.</p>${(()=>{dupBuild();const l=DUP.i.get(e.id);return l?`<p class="muted dupnote">Posible coincidencia con tu fecha personal «${esc(l[0])}»${l.length>1?' y '+(l.length-1)+' más':''}. Se conservan ambas; no se fusionan.</p>`:''})()}${e.disc?`<div class="note iedisc"><b>Las fuentes oficiales no coinciden en ${e.disc.field==='end'?'la fecha de cierre':'la fecha'}:</b><ul>${e.disc.values.map(v=>`<li>${esc(medDate(v.date))}, según ${v.url?`<a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(v.source)}</a>`:esc(v.source)}</li>`).join('')}</ul>UniTrack no elige una. Confírmala con la universidad antes de contar con ella.</div>`:''}<ul class="hl">${L('Categoría',instCatTxt(e))}${e.catKey==='otras'?L('Grupo','Otras'):L('Categoría original',e.category&&e.category!==e.catLabel?e.category:'')}${L('Sección del documento',e.section)}${L('Período académico',e.period)}${L('Fecha',acRange(instAd(e)))}${L('Nota',e.note)}${L('Año',e.year)}${L('Suspende clases',e.affectsClasses?'Sí':'No')}${L('Validación',e.status==='validated'?'Validado':'Sin validar')}${L('Extraído el',e.extractedAt?medDate(e.extractedAt):'')}${L('Publicado el',e.publishedAt?medDate(e.publishedAt):'')}</ul><ul class="hl">${a(e.sourceUrl,'Abrir la fuente oficial')}${a(e.pdfUrl,'Abrir el PDF original')}${a(INST_OFICIAL,'Calendario oficial de la UNPHU')}</ul>`,[{t:'Cerrar',pri:true}]);
 }
-const acRange=a=>a.endDate&&a.endDate!==a.date?medDate(a.date)+' – '+medDate(a.endDate):medDate(a.date);
+const instHm=t=>fmt(+t.slice(0,2)*60+ +t.slice(3));
+const acRange=a=>{const e=a.inst&&a.e,d=e&&e.disc;
+ if(d){const o=[...new Set(d.values.map(v=>medDate(v.date)))].join(' o ');return (d.field==='end'?medDate(a.date)+' – '+o:o)+' (sin confirmar)'}
+ return (a.endDate&&a.endDate!==a.date?medDate(a.date)+' – '+medDate(a.endDate):medDate(a.date))+(e&&e.startTime?' · '+instHm(e.startTime)+(e.endTime?' a '+instHm(e.endTime):''):'')};
 const modeBar=()=>`<div class="modebar"><div class="seg" role="group" aria-label="Tipo de calendario"><button data-mode="personal" aria-pressed="${cal.mode==='personal'}">Calendario personal</button><button data-mode="acad" aria-pressed="${cal.mode==='acad'}">Calendario académico</button></div></div>`;
 const _calP=VIEWS.calendario;
 VIEWS.calendario=()=>{
@@ -3318,13 +3386,14 @@ VIEWS.calendario=()=>{
  const first=ds(mk(y,m,1)),start=weekStartOf(first),rows=Math.ceil((diff(start,first)+dim(y,m))/7);
  h+='<div class="card" style="overflow:hidden"><div class="month">'+weekOrder().map(i=>`<div class="wh">${DAYS_S[i]}</div>`).join('');
  for(let k=0;k<rows*7;k++){
-  const s=addDays(start,k),x=pd(s),ev=acOn(s).filter(a=>{const e=a.endDate||a.date;return diff(a.date,e)<=14||s===a.date||s===e});
+  const s=addDays(start,k),x=pd(s),ev=acOn(s).filter(a=>{const e=a.endDate||a.date;return diff(a.date,e)<=14||s===a.date||s===e||(a.inst&&a.e.disc&&a.e.disc.values.some(v=>v.date===s))});
   h+=`<div role="button" tabindex="0" class="mc${x.getMonth()!==m?' out':''}${s===t?' today':''}" data-adate="${s}" aria-label="${esc(longDate(s))}"><span class="dn">${x.getDate()}</span>${ev.slice(0,3).map(a=>acBtn(a,s,mix)).join('')}${ev.length>3?`<span class="muted" style="font-size:var(--fs-xs)">+${ev.length-3} más</span>`:''}</div>`;
  }
  h+='</div></div>';
  const mEnd=ds(mk(y,m+1,0)),list=(acSrc()==='unphu'?[]:S.acad.filter(a=>!hid.has(a.type)&&a.date<=mEnd&&(a.endDate||a.date)>=first)).concat(instVis().filter(a=>a.date<=mEnd&&(a.endDate||a.date)>=first)).sort((a,b)=>a.date.localeCompare(b.date));
  const vacio=mix&&acSrc()!=='personal'&&instCatList().every(x=>(S.settings.acHideInst||[]).includes(x.k))?'Ocultaste todas las categorías de la UNPHU: activa alguna arriba para ver sus fechas.':mix&&acSrc()!=='personal'&&(S.settings.acHideInst||[]).length?'No hay fechas este mes con las categorías de la UNPHU elegidas.':'No hay fechas este mes.';
  h+=`<div class="card alist" style="padding:12px 16px"><h3 style="margin-bottom:6px">Fechas de ${MONTHS[m]} ${y}</h3><ul>${list.length?list.map(acItem).join(''):`<li style="grid-template-columns:1fr;cursor:default" class="muted" data-vacio="1">${vacio}</li>`}</ul></div>`;
+ if(mix)h+=`<div class="card b-px iecons"><h3><label for="ieQ">Consultar fechas de la UNPHU</label></h3><input type="search" id="ieQ" value="${esc(ieQ)}" placeholder="Pago, retiro, graduación…" autocomplete="off"><div id="ieR">${instConsulta()}</div></div>`;
  $('v-calendario').innerHTML=h;
 };
 $('v-calendario').addEventListener('click',e=>{
@@ -6488,8 +6557,12 @@ const ntPlat=NT?NT.detectarPlataforma(window):null;
 let ntPermiso='pendiente',ntSeg='',ntFirma='',ntFiltro='todas',ntCatF='';
 let ntExacto='';
 function ntLeerPermiso(){return ntPlat?ntPlat.permiso().then(async p=>{ntPermiso=p;if(ntPlat.exactas){try{ntExacto=await ntPlat.exactas()}catch(e){ntExacto='no-soportado'}if(ntExacto==='concedido')lsSet('unitrack:exactas-ok','1');else if(ntExacto==='denegado'&&lsGet('unitrack:exactas-ok')){lsDel('unitrack:exactas-ok');lsDel('unitrack:exactas-visto')}}return p}).catch(()=>{ntPermiso='no-soportado';return ntPermiso}):Promise.resolve('no-soportado')}
+/* Fechas de la UNPHU que pueden avisar: las que obligan a un estudiante matriculado a hacer algo (matrícula, pagos, evaluaciones, retiro, docencia y vacaciones).
+   Quedan fuera admisiones, POMA/PACE, graduaciones, trámites internos y cualquier fecha en discrepancia: nunca se avisa de un día que no es seguro. */
+const ntUnphu=()=>{const t=todayS();return instHitos(t,addDays(t,30),INST.events().filter(e=>!e.disc&&(e.catKey==='matriculacion'||e.catKey==='pagos'||(e.catKey==='pruebas'&&!/poma/i.test(e.section))||(e.catKey==='academico'&&/^(docencia|retiro|vacaciones)/i.test(e.section))))).map(h=>({id:h.e.id,titulo:h.e.title,dia:h.d,tipo:h.t}))};
+const ntEstado=()=>({subjects:S.subjects,activities:S.activities,periods:S.periods,acad:S.acad,unphu:ntUnphu(),noClass:s=>noClass(s),fmt:m=>fmt(m)});
 const ntGestor=NT?NT.crearGestor({
- estado:()=>({subjects:S.subjects,activities:S.activities,periods:S.periods,acad:S.acad,noClass:s=>noClass(s),fmt:m=>fmt(m)}),
+ estado:ntEstado,
  prefs:()=>S.settings.notif,ahora:()=>Date.now(),plataforma:ntPlat,
  almacen:{leer:()=>{try{return JSON.parse(lsGet(NT_KEY)||'null')}catch(e){return null}},escribir:x=>{lsSet(NT_KEY,JSON.stringify(x))}},
  alCambiar:()=>ntPintar(),
@@ -6512,7 +6585,7 @@ function ntTick(){
    desde recientes antes de que corriera, la alarma nunca llegaba a registrarse y el aviso «aparecía» al volver a abrir. */
 function ntProgramar(){
  if(!ntGestor)return;
- const f=S.updatedAt+'|'+JSON.stringify(S.settings.notif||{});
+ const f=S.updatedAt+'|'+JSON.stringify(S.settings.notif||{})+'|'+(INST.meta?INST.meta.version:'');
  if(f!==ntFirma){ntFirma=f;ntGestor.programar().catch(()=>{});ntAgendaWeb()}
 }
 let ntDeb=0;
@@ -6523,7 +6596,7 @@ function ntAgendaWeb(){
  if(!ntPlat||!ntPlat.compartirAgenda)return;
  if(!ntOn()||ntPermiso!=='concedido'){ntPlat.compartirAgenda([]);return}
  const p=ntPrefs(),t=Date.now();
- const lista=NT.calcular({subjects:S.subjects,activities:S.activities,periods:S.periods,acad:S.acad,noClass:s=>noClass(s),fmt:m=>fmt(m)},p,t,t+2*864e5).filter(n=>!n.silenciada).map(n=>{const s=NT.textoSeguro(n,p);return {id:n.id,cuando:n.cuando,titulo:s.titulo,cuerpo:s.cuerpo,ruta:n.ruta}});
+ const lista=NT.calcular(ntEstado(),p,t,t+2*864e5).filter(n=>!n.silenciada).map(n=>{const s=NT.textoSeguro(n,p);return {id:n.id,cuando:n.cuando,titulo:s.titulo,cuerpo:s.cuerpo,ruta:n.ruta}});
  ntPlat.compartirAgenda(lista);
  if(!ntSeg&&ntPlat.habilitarSegundoPlano)ntPlat.habilitarSegundoPlano().then(r=>{ntSeg=r;if($('cfgNot'))ntRender()});
 }
@@ -6684,11 +6757,12 @@ function ntPantalla(){
  <div class="card"><div class="ntb">${ntFila(NT_IC.campana,'blue','Notificaciones',p.on?'Activadas':'Desactivadas: no se enviará ningún aviso, pero se conserva todo lo que configuraste',ntSw('on',p.on,'Activar notificaciones'))}</div></div>
 
  <h3>Recordatorios automáticos</h3>
- <p class="hint ntg">Salen de tu horario, sin que tengas que crearlos. Cada uno se puede apagar.</p>
+ <p class="hint ntg">Salen de tu horario y del calendario de la UNPHU, sin que tengas que crearlos. Cada uno se puede apagar.</p>
  <div class="card ntdim">
   ${auto('clases','clases','blue',C('clases').desc,`<label>Avisarme <select data-nk="clases.antes" data-num="1" aria-label="Anticipación de los avisos de clase">${ntOpt(p.clases.antes,NT.ANTICIPACIONES.clases.map(n=>[n,n+' min antes']))}</select></label>`)}
   ${auto('asistencia','asistencia','green',C('asistencia').desc,`<label>Recordarme <select data-nk="asistencia.despues" data-num="1" aria-label="Cuándo recordar la asistencia">${ntOpt(p.asistencia.despues,NT.ANTICIPACIONES.asistencia.map(n=>[n,n?n+' min después':'Al terminar la clase']))}</select></label><span class="hint">No se avisa si ya registraste la asistencia de esa clase.</span>`)}
   ${auto('horario','resumen','teal',C('horario').desc,`<label>Recibirlo a las <input type="time" data-nk="horario.hora" value="${esc(p.horario.hora)}" aria-label="Hora del resumen diario"></label><span class="hint">Solo llega en días con clases.</span>`)}
+  ${INST.events().length||p.unphu.on?`<div class="ntb">${ntFila(NT_IC.calendario,'amber','Fechas de la UNPHU','Un solo aviso el día antes, a las 9:00, si al día siguiente empieza o termina algo: matrícula, pagos, evaluaciones, retiro, docencia o vacaciones.',ntSw('unphu.on',p.unphu.on,'Fechas de la UNPHU'))}</div>`:''}
  </div>
 
  <h3>Recordatorios personalizados</h3>
@@ -6788,7 +6862,7 @@ function ntEnganchar(){
 document.addEventListener('unitrack:cloud-ready',ntEnganchar);ntEnganchar();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ntProgAhora();else ntTick()});document.addEventListener('pagehide',ntProgAhora);
 /* gancho de pruebas (solo lectura): qué avisos existen entre dos instantes con los datos y preferencias actuales */
-window.__nt=Object.freeze({tick:()=>ntTick(),revisar:()=>ntGestor.revisar(),lista:()=>ntGestor.lista(),pendientes:(a,b)=>NT.calcular({subjects:S.subjects,activities:S.activities,periods:S.periods,acad:S.acad,noClass:s=>noClass(s),fmt:m=>fmt(m)},ntPrefs(),a,b).map(n=>({id:n.id,cat:n.cat,cuando:n.cuando,titulo:n.titulo,silenciada:n.silenciada}))});
+window.__nt=Object.freeze({tick:()=>ntTick(),revisar:()=>ntGestor.revisar(),lista:()=>ntGestor.lista(),pendientes:(a,b)=>NT.calcular(ntEstado(),ntPrefs(),a,b).map(n=>({id:n.id,cat:n.cat,cuando:n.cuando,titulo:n.titulo,silenciada:n.silenciada}))});
 setTimeout(()=>{ntLeerPermiso().then(()=>{ntPintar();ntTick();setTimeout(ntOfrecerExactas,1500)})},1200);
 /* app de Android (Capacitor): puente nativo; en la web esto no hace nada */
 try{if(esAndroid){UniTrackAndroid.iniciar(window,{alRecibir:id=>{try{ntPlat.registrar&&ntPlat.registrar('recibida',{id})}catch(e){}},alReanudar:()=>{ntLeerPermiso().then(()=>{try{ntPlat.registrar&&ntPlat.registrar('reanudar',{notif:ntPermiso,exactas:ntExacto})}catch(e){}ntPintar();ntRender();ntFirma='';if(ntGestor)ntGestor.olvidarProgramacion();ntTick();setTimeout(ntOfrecerExactas,1500)})}});if(ntPlat&&ntPlat.iniciar)ntPlat.iniciar().catch(()=>{})}}catch(e){}

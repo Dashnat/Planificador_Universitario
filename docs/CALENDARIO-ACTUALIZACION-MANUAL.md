@@ -1,40 +1,109 @@
 # Calendario institucional: actualización manual (decisión vigente)
 
-**Decisión definitiva (20 dic 2026, del propietario):** el calendario institucional **no** se actualiza con automatización diaria. Se actualiza **a mano, cuando la UNPHU publique un calendario nuevo**.
+**Decisión del propietario (20/12/2026, confirmada en la Fase 11):** el calendario se actualiza **a mano**, cuando la UNPHU publique información nueva. No hay automatización diaria ni panel administrativo:
+el `cron` de `.github/workflows/calendario-institucional.yml` sigue comentado.
 
-Consecuencias, comprobadas en el repositorio:
+Todo se hace con una herramienta que valida antes de escribir y guarda el historial. No usa internet. Los archivos y las reglas están en [`FASE11-CALENDARIO-INSTITUCIONAL.md`](FASE11-CALENDARIO-INSTITUCIONAL.md).
 
-- `.github/workflows/calendario-institucional.yml` solo tiene `workflow_dispatch` (ejecución manual); las dos líneas de `schedule`/`cron` están **comentadas** y **no se tocaron**. No hay otro flujo programado (`.github/workflows` solo contiene este archivo). No se repara el cron, no se activan acciones programadas.
-- No se agregó scraping, ni nada que sortee Cloudflare, ni infraestructura nueva. El extractor que ya existía (`tools/calendar`) no se modificó; si el propietario quisiera usarlo, es **a mano y bajo su responsabilidad** (ver «Opcional»), nunca programado.
-- La app sigue leyendo una sola dirección (`INST_URL_DEFAULT`, `index.html`), conserva siempre su última copia válida y no pierde fechas personales si no hay nada nuevo.
+Las órdenes se ejecutan desde la raíz del repositorio. `--help` después de cualquiera muestra sus opciones; `--simular` enseña el resultado sin guardar. Las fechas valen como `2027-02-15` o `15/02/2027`.
 
-## Procedimiento
+## Cambiar una fecha que ya existe
 
-Lo hace el propietario cada vez que la UNPHU publica un calendario nuevo (normalmente una vez por año o por período).
+```powershell
+python -m scripts.calendario.gestionar ver 2027 --texto "3er. pago"
+```
 
-1. **Guardar la versión anterior.** Copiar `data/calendar/latest.json` (y `latest.evidence.json`) a `data/calendar/history/<generatedAt-de-la-versión>.json` (carpeta nueva si no existe). No se borra ni se sobrescribe nada.
-2. **Preparar el archivo nuevo** fuera del repositorio (por ejemplo `calendario-nuevo.json`) con el contrato `unphu-calendar/1` (ver `docs/CALENDARIO-INSTITUCIONAL.md` §3): copiar el actual y cambiar fechas y eventos según el calendario oficial de la UNPHU, subir `generatedAt` (formato `AAAA-MM-DDTHH:mm:ssZ`, **posterior** al vigente: la app rechaza una fecha anterior) y `version`. Mantener `status: "pending"` y `affectsClasses: false` en todos los eventos, y los `id` estables de los eventos que no cambian.
-3. **Validar estructura, fechas y contradicciones** (solo lectura, no escribe ni publica nada):
+Copia el identificador del final de la línea:
 
-   ```powershell
-   python -m scripts.calendario.validar_manual calendario-nuevo.json
-   ```
+```powershell
+python -m scripts.calendario.gestionar editar 2027 IDENTIFICADOR --fin 29/01/2027 --motivo "Prórroga anunciada por la UNPHU"
+```
 
-   Código de salida `0` = sin problemas · `1` = hay problemas que bloquean · `2` = no se pudo leer. Comprueba: el contrato (la misma validación de la compuerta y de la app), fin anterior al inicio, ids repetidos, la misma actividad con fechas distintas, eventos repetidos, fecha de generación no posterior, retiro de más del 20 % de los eventos, y resume cuántos eventos son nuevos, retirados y cambiados. Los **avisos** (año que no coincide, rangos de más de un año) se revisan a ojo.
-4. **Revisión humana.** Leer el resumen contra el calendario oficial: fechas de inicio y fin de cada período, inscripciones, retiros, evaluaciones, feriados y pagos. Un error aquí llega a todos los estudiantes: la herramienta detecta incoherencias, no que una fecha sea la oficial.
-5. **Pruebas** (opcional pero recomendado): `python -m unittest discover -s tests/calendar -t .` y `python -m unittest discover -s tests/institucional -t .`.
-6. **Autorización del propietario** y publicación (decide él, esta documentación no ejecuta nada):
-   - reemplazar `data/calendar/latest.json` por el archivo validado (y actualizar `latest.evidence.json` o dejar constancia de que es una edición manual);
-   - hacer el *commit* con un mensaje claro («Calendario institucional: <período>, edición manual»);
-   - publicar donde la app lo lee. **La app lee `INST_URL_DEFAULT`** (`raw.githubusercontent.com/…/calendario-publicado/latest.json`), y esa rama todavía no existe (ver `CALENDARIO-FUENTE-CENTRAL.md`, estado actual). Hay dos caminos y hay que elegir uno: **(a)** publicar la generación en la rama `calendario-publicado` con las herramientas existentes (§9.5 de `CALENDARIO-FUENTE-CENTRAL.md`: exige la evidencia que produce el extractor, así que un archivo hecho solo a mano no sirve para este camino); **(b)** servir `data/calendar/latest.json` desde `main` y cambiar `INST_URL_DEFAULT` a su dirección `raw.githubusercontent.com/…/main/data/calendar/latest.json` (cambio de una línea en `index.html`, **no hecho** aquí porque es decisión del propietario). Ninguno de los dos se probó contra la red real.
-7. **Comprobar** que la app lo usa: «Actualizar» en el calendario académico, o `window.__inst.report().version` en la consola; GitHub puede tardar ~5 min por su caché.
-8. **Si algo sale mal:** restaurar la copia de `data/calendar/history/…` (paso 1) y publicarla con un `generatedAt` **nuevo** (la app no acepta volver a una fecha anterior). La app conserva su última copia válida mientras tanto.
+## Añadir o quitar
 
-## Opcional: extractor local ya existente
+```powershell
+python -m scripts.calendario.gestionar agregar 2027 --titulo "Nombre oficial" --categoria Pagos --inicio 15/02/2027 --fuente web-2027
+```
 
-`python -m tools.calendar.run --live --out work` abre la página oficial **una vez** con una ventana normal y arma un candidato con evidencia. No está programado ni se programará; si Cloudflare muestra un desafío, aborta y no se intenta saltarlo. Úsalo solo si el propietario lo decide; el resultado también debe pasar el paso 3 y la revisión humana.
+```powershell
+python -m scripts.calendario.gestionar eliminar 2027 IDENTIFICADOR --motivo "La UNPHU lo canceló"
+```
 
-## Qué se verificó y qué no
+Usa el nombre y la fecha tal como aparecen en la fuente. Si algo no está publicado, no se añade. Lo eliminado queda completo en el historial.
 
-- Verificado el 20 dic 2026: el flujo solo se lanza a mano (`tests/calendar`: 267 pruebas anteriores correctas + 7 nuevas del validador manual); el validador acepta la versión vigente (131 eventos) y rechaza estructura inválida, contradicciones, fechas de generación anteriores o iguales con otro contenido y pérdidas de más del 20 %.
-- No verificado: la publicación real en GitHub (rama `calendario-publicado` ausente, ejecuciones en Actions), ni la lectura real de la app desde esa dirección.
+## Registrar una fuente nueva
+
+Cada evento dice de dónde sale. Con `--archivo` se guarda también la huella del PDF, para saber después si la UNPHU lo cambió.
+
+```powershell
+python -m scripts.calendario.gestionar fuente 2028 pdf-2028 --tipo pdf --titulo "Calendario Académico 2028" --url "https://..." --consultada 10/12/2027 --archivo "C:\ruta\calendario-2028.pdf"
+```
+
+## Dos fuentes oficiales que no coinciden
+
+No se elige una. Se registran las dos y la app muestra ambas como «por confirmar»:
+
+```powershell
+python -m scripts.calendario.gestionar discrepancia 2027 IDENTIFICADOR --campo fin --valor pdf-2027=30/11/2026 --valor web-2027=09/12/2026
+```
+
+Cuando la universidad lo confirme:
+
+```powershell
+python -m scripts.calendario.gestionar resolver 2027 IDENTIFICADOR --fecha FECHA --fuente FUENTE --motivo "Quién lo confirmó y cuándo"
+```
+
+Hoy hay una abierta: «Solicitud de Nuevo Ingreso» de enero-abril 2027 (PDF 30/11/2026, web 09/12/2026).
+
+## Un año nuevo
+
+1. `crear 2028`: queda en borrador y no llega a la app.
+2. `fuente 2028 …`, y después `agregar` o `importar 2028 datos.json --fuente … --motivo …` (acepta un JSON con `events`; une por identificador y no borra lo que falte salvo con `--retirar-ausentes`).
+3. `vigente 2028 --motivo …`: se publicará junto con el actual. Con `--actual` pasa a ser además el año actual.
+4. Cuando termine el año viejo, `archivar 2027 --motivo …`. Sus archivos se conservan.
+
+## Publicar
+
+```powershell
+python -m scripts.calendario.gestionar estado
+```
+
+```powershell
+python -m scripts.calendario.gestionar comparar publicado 2027
+```
+
+Compara ese resumen con la fuente oficial: la herramienta detecta incoherencias, **no sabe si una fecha es la correcta**. Si está bien:
+
+```powershell
+python -m scripts.calendario.gestionar publicar --confirmar
+```
+
+Esto solo prepara `data/calendar/publicado` en tu equipo. Si desaparecen fechas, se detiene y las enseña; se acepta con `--permitir-retiros`.
+
+Después haz el *commit* y súbelo. Los estudiantes de la web lo reciben cuando llega a `main` y GitHub Pages lo publica. La app de Android necesita además la dirección central
+(`FASE11-CALENDARIO-INSTITUCIONAL.md` §5), todavía sin activar.
+
+## Volver atrás
+
+```powershell
+python -m scripts.calendario.gestionar historial 2027
+```
+
+```powershell
+python -m scripts.calendario.gestionar restaurar 2027 VERSION --motivo "Por qué se deshace"
+```
+
+Luego `publicar --confirmar`: sale con un número de versión nuevo, porque la app no acepta uno más antiguo que el que ya tiene.
+
+## Comprobar un archivo suelto
+
+`python -m scripts.calendario.validar_manual archivo.json` sigue disponible: revisa un calendario `unphu-calendar/1` contra `data/calendar/latest.json` sin escribir nada.
+
+## Si algo sale mal
+
+| Qué ves | Qué hacer |
+|---|---|
+| «no se pudo escribir o leer…» | Otro programa tiene abierto el archivo. Ciérralo y repite la orden: los datos no cambiaron |
+| «el último guardado se interrumpió a mitad; ya quedó terminado» | Nada. Comprueba con `ver` o `historial` que está lo que esperabas |
+| «está dañado» o «no es un JSON válido» en `anios/2027.json` | `restaurar 2027 <versión> --motivo "archivo dañado"`. Lo dañado se guarda en `historial/danados/`; los cambios posteriores a esa versión hay que repetirlos (están en `historial 2027`) |
+| `anios/manifest.json` está dañado | Recupéralo desde GitHub Desktop (clic derecho → descartar cambios) |

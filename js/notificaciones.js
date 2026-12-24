@@ -32,6 +32,7 @@
 
   /* Dos clases de avisos:
        AUTOMÁTICOS    (clases, asistencia, resumen del horario): salen de tu horario y tienen ajustes generales.
+                      También las fechas de la UNPHU (prefs.unphu, apagado por defecto): como mucho un aviso al día, el día antes.
        PERSONALIZADOS (tareas y entregas, exámenes y exposiciones, calendario, otros): NO hay anticipación general; cada actividad lleva sus propios
                       recordatorios (fecha y hora que eligió la persona al crear o editar la actividad). Aquí solo se decide si se muestran. */
   const CATEGORIAS = [
@@ -110,6 +111,7 @@
       clases: { antes: 15 },
       asistencia: { despues: 10 },
       horario: { hora: '07:00' },
+      unphu: { on: false },
     };
   }
   const esObj = x => x && typeof x === 'object' && !Array.isArray(x);
@@ -142,6 +144,7 @@
     p.clases = { antes: cercano(esObj(r.clases) ? r.clases.antes : undefined, ANTICIPACIONES.clases, 15) };
     p.asistencia = { despues: cercano(esObj(r.asistencia) ? r.asistencia.despues : undefined, ANTICIPACIONES.asistencia, 10) };
     p.horario = { hora: hora(esObj(r.horario) ? r.horario.hora : undefined, '07:00') };
+    p.unphu = { on: bool(esObj(r.unphu) ? r.unphu.on : undefined, false) };
     return p;
   }
 
@@ -169,7 +172,16 @@
 
   function horaDeActividad(a) { return a.start == null || a.start === '' ? 480 : +a.start; } // las de «todo el día» cuentan desde las 8:00, igual que el aviso dentro de la app
 
-  /* est = { subjects, activities, periods, acad, noClass(fechaISO) → boolean, fmt(minutos) → texto }
+  /* Aviso de las fechas institucionales de un día: uno solo aunque haya varias. El identificador depende de qué fechas son: si la UNPHU las cambia, el aviso viejo deja de existir. */
+  const HORA_UNPHU = 9 * 60;
+  function avisoUnphu(dia, fs) {
+    const que = x => (x.tipo ? x.tipo + ': ' : '') + corto(x.titulo, 60);
+    const clave = fs.map(x => x.id + x.tipo).sort().join().split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+    return { id: `un|${dia}|${clave}`, cat: 'calendario', cuando: enMin(sumarDias(dia, -1), HORA_UNPHU), titulo: 'UniTrack · Calendario UNPHU',
+      cuerpo: dosLineas(fs.length === 1 ? 'Mañana' : `Mañana: ${fs.length} fechas`, corto(fs.slice(0, 3).map(que).join(' · '), 180) + (fs.length > 3 ? ` · +${fs.length - 3}` : '')), ruta: '#unphu' };
+  }
+
+  /* est = { subjects, activities, periods, acad, unphu: [{ id, titulo, dia, tipo }], noClass(fechaISO) → boolean, fmt(minutos) → texto }
      Devuelve los avisos cuyo momento cae en [desde, hasta] (milisegundos), ordenados. Cada uno: { id, cat, cuando, titulo, cuerpo, ruta, ref, silenciada }. */
   function calcular(est, prefsRaw, desde, hasta) {
     const p = normalizarPrefs(prefsRaw), out = [];
@@ -221,6 +233,13 @@
           agregar({ id: `hr|${dia}`, cat: 'horario', cuando: enMin(dia, hm(p.horario.hora)), titulo: tituloDe('horario'), cuerpo: dosLineas(`Hoy tienes ${hoy.length} ${hoy.length === 1 ? 'clase' : 'clases'}`, corto(lista, 120)) });
         }
       }
+    }
+
+    /* fechas de la UNPHU: un aviso como mucho por día */
+    if (p.unphu.on) {
+      const porDia = new Map();
+      for (const x of est.unphu || []) if (fecha(x.dia)) porDia.set(x.dia, (porDia.get(x.dia) || []).concat(x));
+      porDia.forEach((fs, d) => agregar(avisoUnphu(d, fs)));
     }
 
     /* actividades del usuario: SOLO sus recordatorios propios (fecha y hora que eligió en cada actividad). No hay anticipación general. */

@@ -1,0 +1,16 @@
+{
+  "schema": "unphu-calendar-feed/1",
+  "updatedAt": "2026-12-24T11:06:06Z",
+  "current": 2027,
+  "years": [
+    2027
+  ],
+  "calendar": {
+    "path": "calendario-20261224.110606.json",
+    "version": "20261224.110606",
+    "generatedAt": "2026-12-24T11:06:06Z",
+    "events": 132,
+    "bytes": 70179,
+    "sha256": "bf9e3138949a95c9bc7ab8ac4ebf8b1dc0a985fb1dc0da5bf03a3d8453807b2f"
+  }
+}

@@ -11,7 +11,7 @@ de pago ni se tocaron las reglas de Firestore.
 | Motor puro | `js/notificaciones.js` (módulo `UniTrackNotif`) | Calcula **qué avisos corresponden** a partir de materias, horario y actividades; no depende del DOM ni de la red. Incluye el gestor (entrega una sola vez, historial, leído/no leído) y los adaptadores de plataforma. |
 | Interfaz | `index.html` (bloque «Notificaciones») | Campana 🔔 con contador, centro de notificaciones (diálogo `#dNt`), tarjeta compacta en **Configuración → Notificaciones**, pantalla propia `#notificaciones` («Personalizar notificaciones») y el campo **Recordarme** del formulario de actividades. |
 | Service Worker | `sw.js` (`plan-v61`) | `notificationclick` (abre la sección relacionada), recibe la agenda de las próximas 48 h y, si el navegador lo permite, la muestra con *periodic sync*. No hay manejador `push`. |
-| Pruebas | `tests/notificaciones/node/test_motor.mjs` (33), `tests/notificaciones/node/test_sincronizacion.mjs` (3), `tests/notificaciones/test_notificaciones_app.py` (31, navegador) | Ver §7. |
+| Pruebas | `tests/notificaciones/node/test_motor.mjs` (42), `tests/notificaciones/node/test_sincronizacion.mjs` (3), `tests/notificaciones/test_notificaciones_app.py` (31, navegador) | Ver §7. |
 
 Claves nuevas de almacenamiento local: `planificador-universitario:notif-v1` (historial y avisos ya entregados). Las **preferencias** viven en
 `settings.notif` dentro de los ajustes de la cuenta (una sola fuente), de modo que **viajan con la sincronización existente sin tocar su código**
@@ -40,6 +40,7 @@ eliges **el día y la hora exactos** del aviso (por ejemplo: exposición el vier
 | Clases | antes de cada clase | 5, 10, 15 o 30 min antes (15 por defecto) | clase cancelada, feriado/vacaciones/día sin clases, fuera del período, materia eliminada |
 | Asistencia | después de cada clase (apagada por defecto) | al terminar, 5, 10 o 15 min después | ya hay asistencia registrada, clase cancelada |
 | Resumen del horario | resumen de las clases de hoy (apagado por defecto) | hora elegida (07:00 por defecto) | días sin clases |
+| Fechas de la UNPHU | un solo aviso la víspera, a las 9:00 (apagado por defecto) | solo interruptor (`settings.notif.unphu.on`) | no empieza ni termina nada, la fecha está en discrepancia o es de admisiones, POMA/PACE, graduaciones o trámites internos |
 | Cuenta y sincronización | errores o decisiones pendientes de la sincronización | solo interruptor | — |
 
 Reglas generales: **interruptor general apagado por defecto**; «No molestar» (con cruce de medianoche): el aviso **queda en el centro pero no sale del
@@ -61,7 +62,7 @@ duplica. El identificador de un recordatorio absoluto no incluye la fecha de la 
 
 ### Preferencias v2 y migración
 `settings.notif = {v:2, on, act, sonido, ocultar, cat:{clases, asistencia, horario, tareas, evaluaciones, calendario, otros, sistema}, noMolestar:{on,desde,hasta},
-clases:{antes}, asistencia:{despues}, horario:{hora}}`. Las preferencias anteriores (sin `v` o `v:1`) se **migran al leerlas, sin reescribir lo guardado hasta
+clases:{antes}, asistencia:{despues}, horario:{hora}, unphu:{on}}`. Las preferencias anteriores (sin `v` o `v:1`) se **migran al leerlas, sin reescribir lo guardado hasta
 que la persona cambie algo**: se conservan interruptor general, sonido, ocultar detalles, «No molestar», hora del resumen y los interruptores de clases,
 asistencia, horario, calendario y sistema; `clases.antes` y `asistencia.despues` pasan al valor permitido más cercano (por ejemplo 60 → 30 min);
 «Tareas y entregas» sigue al antiguo «evaluaciones» (entregas y prácticas iban con él), «Exámenes y exposiciones» también, y «Otros recordatorios» sigue al

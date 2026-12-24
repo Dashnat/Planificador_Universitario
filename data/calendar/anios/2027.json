@@ -1,0 +1,1959 @@
+{
+  "schema": "unphu-calendar-year/1",
+  "year": 2027,
+  "title": "Calendario académico 2027",
+  "updatedAt": "2026-12-24T11:05:11Z",
+  "sources": [
+    {
+      "id": "web-2027",
+      "type": "web",
+      "title": "Página oficial del calendario académico de la UNPHU",
+      "url": "https://unphu.edu.do/admisiones/calendario",
+      "retrievedAt": "2026-12-16"
+    },
+    {
+      "id": "pdf-2027",
+      "type": "pdf",
+      "title": "PDF oficial «Calendario Académico 2027»",
+      "url": "https://innovacion.unphu.edu.do/documents/calendario/calendario-academico-2027.pdf",
+      "retrievedAt": "2026-12-16",
+      "sha256": "a9c2e62c70cc26ec29daad3b14b0cbc2e6b5cceceff956496442497b025daa86",
+      "bytes": 315610
+    }
+  ],
+  "discrepancies": [
+    {
+      "id": "disc-2027-1",
+      "eventId": "web-admisiones-0f3bcd570d",
+      "field": "end",
+      "status": "abierta",
+      "values": [
+        {
+          "source": "pdf-2027",
+          "value": "2026-11-30"
+        },
+        {
+          "source": "web-2027",
+          "value": "2026-12-09"
+        }
+      ],
+      "detectedAt": "2026-12-24",
+      "note": "El PDF oficial y la página oficial de la UNPHU indican cierres distintos para la solicitud de Nuevo Ingreso de Enero-Abril 2027."
+    }
+  ],
+  "events": [
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-admisiones-0f3bcd570d",
+      "title": "Solicitud de Nuevo Ingreso",
+      "category": "Admisiones",
+      "section": "Admisiones",
+      "period": "Enero-Abril",
+      "start": "2026-09-14",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ],
+      "discrepancy": "disc-2027-1"
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-admisiones-3f1d4ebd63",
+      "title": "Solicitud de Nuevo Ingreso: Medicina",
+      "category": "Admisiones",
+      "section": "Admisiones",
+      "period": "Enero-Abril",
+      "start": "2026-09-14",
+      "end": "2026-10-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-admisiones-bbe5e520a6",
+      "title": "Solicitud de Ingreso por Transferencia",
+      "category": "Admisiones",
+      "section": "Admisiones",
+      "period": "Enero-Abril",
+      "start": "2026-09-14",
+      "end": "2026-11-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-d0606e48e1",
+      "title": "Validación de carga horaria por las escuelas y/o confección de horarios",
+      "category": "Académico",
+      "section": "Validación de carga horaria",
+      "period": "Enero-Abril",
+      "start": "2026-10-01",
+      "end": "2026-11-15",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-09c0b1cf6a",
+      "title": "Bienestar estudiantil Solicitud de evaluación y entrevista para reingreso y cambio de carrera",
+      "category": "Académico",
+      "section": "Reingreso y cambio de carrera",
+      "period": "Enero-Abril",
+      "start": "2026-10-26",
+      "end": "2026-12-11",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-7d09155fc5",
+      "title": "Fecha límite entrega de formulario Inscripción T. G. / Tesis en el Dpto. Registro para solicitantes de investidura Ordinaria.",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "ENERO — ESPECIAL",
+      "start": "2026-10-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-59f336671f",
+      "title": "Fecha límite entrega de formulario Inscripción T. G. / Tesis en el Dpto. Registro para solicitantes de investidura Ordinaria.",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "ABRIL — ORDINARIA*",
+      "start": "2026-11-06",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-4c2dba8bdb",
+      "title": "Registro y evaluaciones Recepción de formularios de cambio de carrera/pénsum en el dpto. De registro",
+      "category": "Académico",
+      "section": "Reingreso y cambio de carrera",
+      "period": "Enero-Abril",
+      "start": "2026-11-19",
+      "end": "2026-12-16",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-5d720498b7",
+      "title": "1er. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Enero-Abril",
+      "start": "2026-11-19",
+      "end": "2026-12-11",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-1b69796c9f",
+      "title": "Fecha límite envío calificaciones Trabajo de Grado a Registro",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "ENERO — ESPECIAL",
+      "start": "2026-11-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-812bdf912b",
+      "title": "Solicitud de Grado",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "ENERO — ESPECIAL",
+      "start": "2026-12-01",
+      "end": "2026-12-02",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-8f80cf5ad9",
+      "title": "Matriculación en Línea (Nuevo Ingreso)*",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Enero-Abril",
+      "start": "2026-12-09",
+      "end": "2026-12-20",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-feda76fef5",
+      "title": "2do. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Enero-Abril",
+      "start": "2026-12-12",
+      "end": "2026-12-22",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-c31e714d37",
+      "title": "Pago derecho a investidura",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "ENERO — ESPECIAL",
+      "start": "2026-12-14",
+      "end": "2026-12-16",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-6f366e7451",
+      "title": "Matriculación en Línea (Regulares)*",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Enero-Abril",
+      "start": "2026-12-17",
+      "end": "2026-12-20",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-b618b794a1",
+      "title": "Modificación",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Enero-Abril",
+      "start": "2026-12-21",
+      "end": "2026-12-22",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-a2163f6fbc",
+      "title": "Vacaciones Colectivas 2026-2027",
+      "category": "Académico",
+      "section": "Vacaciones",
+      "period": "Septiembre-Diciembre",
+      "start": "2026-12-23",
+      "end": "2027-01-04",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-5679a308ca",
+      "title": "3er. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Enero-Abril",
+      "start": "2026-12-23",
+      "end": "2027-01-26",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-5a0c98d5cb",
+      "title": "Plataforma UNPHU Virtual (Grado y Postgrado)",
+      "category": "Académico",
+      "section": "UNPHU Virtual",
+      "period": "Enero-Abril",
+      "start": "2026-12-29",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-4a47665e81",
+      "title": "Digitación de las calificaciones en el sistema (grado)",
+      "category": "Académico",
+      "section": "Actas de notas",
+      "period": "Enero-Abril",
+      "start": "2027-01-05",
+      "end": "2027-04-22",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-597a0da17e",
+      "title": "Digitación de las calificaciones en el sistema (Postgrado)",
+      "category": "Académico",
+      "section": "Actas de notas",
+      "period": "Enero-Abril",
+      "start": "2027-01-05",
+      "end": "2027-05-03",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-73910143a4",
+      "title": "Encuentro de acogida a estudiantes de nuevo ingreso GRADO",
+      "category": "Académico",
+      "section": "Acogida",
+      "period": "Enero-Abril",
+      "start": "2027-01-05",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-d1b0b3c2ef",
+      "title": "Retiro de Asignaturas",
+      "category": "Académico",
+      "section": "Retiro de asignaturas",
+      "period": "Enero-Abril",
+      "start": "2027-01-05",
+      "end": "2027-03-17",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-df96b4fb4c",
+      "title": "Encuentro de acogida a estudiantes de nuevo ingreso Postgrado",
+      "category": "Académico",
+      "section": "Acogida",
+      "period": "Enero-Abril",
+      "start": "2027-01-05",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-173a09d8bf",
+      "title": "Selección de ensambles y Lecciones privadas (Escuela de Música)*",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Enero-Abril",
+      "start": "2027-01-05",
+      "end": "2027-01-18",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-3b25de6ffd",
+      "title": "Solicitud y Tramitación Cursos Especiales y Tutorías",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Enero-Abril",
+      "start": "2027-01-05",
+      "end": "2027-01-13",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-283f13aa20",
+      "title": "Inicio de docencia (Postgrado)",
+      "category": "Académico",
+      "section": "Docencia",
+      "period": "Enero-Abril",
+      "start": "2027-01-06",
+      "end": "2027-04-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-308a4bc372",
+      "title": "Inicio de docencia (Grado)",
+      "category": "Académico",
+      "section": "Docencia",
+      "period": "Enero-Abril",
+      "start": "2027-01-06",
+      "end": "2027-04-19",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-9e08a76a48",
+      "title": "Solicitud de Grado",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "ABRIL — ORDINARIA*",
+      "start": "2027-01-07",
+      "end": "2027-01-20",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-lUSSU96UAysTvEq3WO9U",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-01-11",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-admisiones-d31ad7a815",
+      "title": "Solicitud de Nuevo Ingreso",
+      "category": "Admisiones",
+      "section": "Admisiones",
+      "period": "Mayo-Agosto",
+      "start": "2027-01-11",
+      "end": "2027-03-31",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-admisiones-f768f54185",
+      "title": "Solicitud de Nuevo Ingreso: Medicina",
+      "category": "Admisiones",
+      "section": "Admisiones",
+      "period": "Mayo-Agosto",
+      "start": "2027-01-11",
+      "end": "2027-03-05",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-admisiones-fd0694fcdc",
+      "title": "Solicitud de Ingreso por Transferencia",
+      "category": "Admisiones",
+      "section": "Admisiones",
+      "period": "Mayo-Agosto",
+      "start": "2027-01-11",
+      "end": "2027-03-31",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-47deac0279",
+      "title": "Inicio de clases, Cursos especiales y tutorías (Postgrado)",
+      "category": "Académico",
+      "section": "Docencia",
+      "period": "Enero-Abril",
+      "start": "2027-01-12",
+      "end": "2027-04-20",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-maquNL25aIpemePfFGrP",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-01-18",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-101315effc",
+      "title": "Fecha límite envío calificaciones Trabajo de Grado a Registro",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "ABRIL — ORDINARIA*",
+      "start": "2027-01-22",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-1402d28cf5",
+      "title": "Cursos Especiales y Tutorías",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Enero-Abril",
+      "start": "2027-01-27",
+      "end": "2027-02-26",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-5a86269400",
+      "title": "4to. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Enero-Abril",
+      "start": "2027-01-27",
+      "end": "2027-02-26",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-cfe39e5c89",
+      "title": "Fecha de graduación*",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "ENERO — ESPECIAL",
+      "start": "2027-01-28",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-a2c149de6a",
+      "title": "Acumulado 1",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Enero-Abril",
+      "start": "2027-01-29",
+      "end": "2027-02-04",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-bac6d6d8a2",
+      "title": "Evaluación Diferida",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Enero-Abril",
+      "start": "2027-01-29",
+      "end": "2027-02-05",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-igqls2CDqUfmZK1hhsVY",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-02-01",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-3bc0e99e96",
+      "title": "Validación de carga horaria por las escuelas y/o confección de horarios",
+      "category": "Académico",
+      "section": "Validación de carga horaria",
+      "period": "Mayo-Agosto",
+      "start": "2027-02-01",
+      "end": "2027-03-15",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-sVMvCuE64snDMQ7n23NB",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-02-08",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-k0fy5MCWjXQ3kcfudRIc",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-02-15",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-21e24965e8",
+      "title": "Bienestar estudiantil Solicitud de evaluación y entrevista para reingreso y cambio de carrera",
+      "category": "Académico",
+      "section": "Reingreso y cambio de carrera",
+      "period": "Mayo-Agosto",
+      "start": "2027-02-16",
+      "end": "2027-04-16",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-8c24739e62",
+      "title": "Pago derecho a investidura",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "ABRIL — ORDINARIA*",
+      "start": "2027-02-17",
+      "end": "2027-02-20",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-qfaofFQGb9aa0CNBMiLO",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-02-22",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-HMLt7xQqXFTHCkZbgwmj",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-03-01",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-3185796cbb",
+      "title": "1er. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Mayo-Agosto",
+      "start": "2027-03-02",
+      "end": "2027-04-09",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-9791becd63",
+      "title": "Acumulado 2",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Enero-Abril",
+      "start": "2027-03-04",
+      "end": "2027-03-10",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-9e2dad2991",
+      "title": "Fecha límite para Medicina",
+      "category": "Académico",
+      "section": "Admisiones",
+      "period": "Enero-Abril",
+      "start": "2027-03-05",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-ptSO66N8eYu0GjNtl17t",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-03-08",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-3797b8051b",
+      "title": "Registro y evaluaciones Recepción de formularios de cambio de carrera/pénsum en el dpto. De registro",
+      "category": "Académico",
+      "section": "Reingreso y cambio de carrera",
+      "period": "Mayo-Agosto",
+      "start": "2027-03-18",
+      "end": "2027-04-23",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-M25UCsbhoty5tzVx3ENp",
+      "title": "POMA/PACE Carreras Educación (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-03-19",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-28e446cc06",
+      "title": "Fecha límite entrega de formulario Inscripción T. G. / Tesis en el Dpto. Registro para solicitantes de investidura Ordinaria.",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "JULIO — ESPECIAL",
+      "start": "2027-03-19",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-pUq07gATKXaTS59QvRXb",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-03-29",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-w6vZsD8HPAm7XEeTR5I4",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-04-05",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-202d2cdb93",
+      "title": "Acumulado 3",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Enero-Abril",
+      "start": "2027-04-05",
+      "end": "2027-04-09",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-3652b2100b",
+      "title": "2do. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Mayo-Agosto",
+      "start": "2027-04-10",
+      "end": "2027-05-14",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-13f6c3698f",
+      "title": "Evaluación Final",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Enero-Abril",
+      "start": "2027-04-10",
+      "end": "2027-04-17",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-WHA0jVdcsfH7sa85gA0S",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-04-12",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-5a4bc7df5e",
+      "title": "Matriculación en Línea (Nuevo Ingreso)*",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Mayo-Agosto",
+      "start": "2027-04-14",
+      "end": "2027-04-28",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-aeab2e2823",
+      "title": "Evaluación Final Diferida",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Enero-Abril",
+      "start": "2027-04-17",
+      "end": "2027-04-22",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "poma-IiYO1VvWgqyZ1mOkWhcM",
+      "title": "POMA/PACE Carreras generales (Santo Domingo)",
+      "category": "Pruebas",
+      "section": "POMA/PACE",
+      "start": "2027-04-19",
+      "sources": [
+        "web-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-4669a45f38",
+      "title": "Fecha de graduación*",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "ABRIL — ORDINARIA*",
+      "start": "2027-04-22",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-9e35511560",
+      "title": "Matriculación en Línea (Regulares)*",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Mayo-Agosto",
+      "start": "2027-04-26",
+      "end": "2027-04-28",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-d31f8a8f71",
+      "title": "Plataforma UNPHU Virtual (Grado y Postgrado)",
+      "category": "Académico",
+      "section": "UNPHU Virtual",
+      "period": "Mayo-Agosto",
+      "start": "2027-04-28",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-271e810fc8",
+      "title": "Modificación",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Mayo-Agosto",
+      "start": "2027-04-29",
+      "end": "2027-04-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-1b5035ef7e",
+      "title": "Encuentro de acogida a estudiantes de nuevo ingreso GRADO",
+      "category": "Académico",
+      "section": "Acogida",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-03",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-700415d3b6",
+      "title": "Retiro de Asignaturas",
+      "category": "Académico",
+      "section": "Retiro de asignaturas",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-03",
+      "end": "2027-07-05",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-aaab16a0ba",
+      "title": "Digitación de las calificaciones en el sistema (Postgrado)",
+      "category": "Académico",
+      "section": "Actas de notas",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-03",
+      "end": "2027-08-26",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-e352e6db82",
+      "title": "Digitación de las calificaciones en el sistema (grado)",
+      "category": "Académico",
+      "section": "Actas de notas",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-03",
+      "end": "2027-08-19",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-fcdc0f644a",
+      "title": "Encuentro de acogida a estudiantes de nuevo ingreso Postgrado",
+      "category": "Académico",
+      "section": "Acogida",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-03",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-26fedfc3e5",
+      "title": "Selección de ensambles y Lecciones privadas (Escuela de Música)*",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-03",
+      "end": "2027-05-17",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-97dc0f7866",
+      "title": "Solicitud y Tramitación Cursos Especiales y Tutorías",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-03",
+      "end": "2027-05-08",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-b5796da5c3",
+      "title": "Inicio de docencia (Grado)",
+      "category": "Académico",
+      "section": "Docencia",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-04",
+      "end": "2027-08-14",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-cdeef8b3c1",
+      "title": "Inicio de docencia (Postgrado)",
+      "category": "Académico",
+      "section": "Docencia",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-04",
+      "end": "2027-08-21",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-6c0eca72ba",
+      "title": "Inicio de clases, Cursos especiales y tutorías (Postgrado)",
+      "category": "Académico",
+      "section": "Docencia",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-10",
+      "end": "2027-08-14",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-2162a6c727",
+      "title": "Fecha límite envío actas supletorias a registro (Grado y Postgrado)",
+      "category": "Académico",
+      "section": "Actas de notas",
+      "period": "Enero-Abril",
+      "start": "2027-05-14",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-edeb06de1c",
+      "title": "Fecha límite envío calificaciones Trabajo de Grado a Registro",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "JULIO — ESPECIAL",
+      "start": "2027-05-14",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-9d7ae530be",
+      "title": "3er. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-15",
+      "end": "2027-06-15",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-admisiones-5115d4c287",
+      "title": "Solicitud de Ingreso por Transferencia",
+      "category": "Admisiones",
+      "section": "Admisiones",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-05-17",
+      "end": "2027-07-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-admisiones-7ebaeb7da6",
+      "title": "Solicitud de Nuevo Ingreso",
+      "category": "Admisiones",
+      "section": "Admisiones",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-05-17",
+      "end": "2027-07-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-admisiones-938a41a0d4",
+      "title": "Solicitud de Nuevo Ingreso: Medicina",
+      "category": "Admisiones",
+      "section": "Admisiones",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-05-17",
+      "end": "2027-07-09",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-7aba75a3e9",
+      "title": "Solicitud de Grado",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "JULIO — ESPECIAL",
+      "start": "2027-05-18",
+      "end": "2027-05-19",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-9926f4a278",
+      "title": "Acumulado 1",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-24",
+      "end": "2027-06-01",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-8ea84e5b2a",
+      "title": "Evaluación Diferida",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Mayo-Agosto",
+      "start": "2027-05-31",
+      "end": "2027-07-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-ea1ffa235e",
+      "title": "Validación de carga horaria por las escuelas y/o confección de horarios",
+      "category": "Académico",
+      "section": "Validación de carga horaria",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-06-01",
+      "end": "2027-07-15",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-8f7f88ee3a",
+      "title": "Pago derecho a investidura",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "JULIO — ESPECIAL",
+      "start": "2027-06-01",
+      "end": "2027-06-03",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-b9391f200c",
+      "title": "Cursos Especiales y Tutorías",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Mayo-Agosto",
+      "start": "2027-06-16",
+      "end": "2027-07-16",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-c29d7a6d45",
+      "title": "4to. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Mayo-Agosto",
+      "start": "2027-06-16",
+      "end": "2027-07-16",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-3d0a2a0f91",
+      "title": "Bienestar estudiantil Solicitud de evaluación y entrevista para reingreso y cambio de carrera",
+      "category": "Académico",
+      "section": "Reingreso y cambio de carrera",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-06-21",
+      "end": "2027-08-13",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-aaced1da3b",
+      "title": "Acumulado 2",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Mayo-Agosto",
+      "start": "2027-06-21",
+      "end": "2027-06-26",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-4bc493f2a0",
+      "title": "Fecha límite entrega de formulario Inscripción T. G. / Tesis en el Dpto. Registro para solicitantes de investidura Ordinaria.",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "NOVIEMBRE — ORDINARIA*",
+      "start": "2027-07-02",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-67b03de570",
+      "title": "Registro y evaluaciones Recepción de formularios de cambio de carrera/pénsum en el dpto. De registro",
+      "category": "Académico",
+      "section": "Reingreso y cambio de carrera",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-07-06",
+      "end": "2027-08-19",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-10df6cc8ac",
+      "title": "1er. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-07-19",
+      "end": "2027-08-13",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-b32a83380c",
+      "title": "Acumulado 3",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Mayo-Agosto",
+      "start": "2027-07-19",
+      "end": "2027-07-24",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-7f4b6ce190",
+      "title": "Fecha de graduación*",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "JULIO — ESPECIAL",
+      "start": "2027-07-29",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-1ce30decd9",
+      "title": "Evaluación Final",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Mayo-Agosto",
+      "start": "2027-08-06",
+      "end": "2027-08-14",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-957cd6202d",
+      "title": "Solicitud de Grado",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "NOVIEMBRE — ORDINARIA*",
+      "start": "2027-08-09",
+      "end": "2027-08-23",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-3563b7e1fe",
+      "title": "2do. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-08-14",
+      "end": "2027-09-15",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-dd5e73cf6c",
+      "title": "Evaluación Final Diferida",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Mayo-Agosto",
+      "start": "2027-08-14",
+      "end": "2027-08-20",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-264e47447e",
+      "title": "Matriculación en Línea (Nuevo Ingreso)*",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-08-18",
+      "end": "2027-08-26",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-ce9effbc50",
+      "title": "Matriculación en Línea (Regulares)*",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-08-23",
+      "end": "2027-08-26",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-404d8c436a",
+      "title": "Modificación",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-08-27",
+      "end": "2027-08-28",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-89211d3f19",
+      "title": "Plataforma UNPHU Virtual (Grado y Postgrado)",
+      "category": "Académico",
+      "section": "UNPHU Virtual",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-08-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-facac00f37",
+      "title": "Fecha límite envío calificaciones Trabajo de Grado a Registro",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "NOVIEMBRE — ORDINARIA*",
+      "start": "2027-08-31",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-0755f4993c",
+      "title": "Encuentro de acogida a estudiantes de nuevo ingreso Postgrado",
+      "category": "Académico",
+      "section": "Acogida",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-01",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-13b5e2c505",
+      "title": "Digitación de las calificaciones en el sistema (grado)",
+      "category": "Académico",
+      "section": "Actas de notas",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-01",
+      "end": "2027-12-11",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-526fc6726c",
+      "title": "Retiro de Asignaturas",
+      "category": "Académico",
+      "section": "Retiro de asignaturas",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-01",
+      "end": "2027-10-29",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-77c205acff",
+      "title": "Digitación de las calificaciones en el sistema (Postgrado)",
+      "category": "Académico",
+      "section": "Actas de notas",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-01",
+      "end": "2027-12-20",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-c31371879b",
+      "title": "Encuentro de acogida a estudiantes de nuevo ingreso GRADO",
+      "category": "Académico",
+      "section": "Acogida",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-01",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-7ecdd2ebbc",
+      "title": "Solicitud y Tramitación Cursos Especiales y Tutorías",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-01",
+      "end": "2027-09-08",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-matriculacion-cc81847a40",
+      "title": "Selección de ensambles y Lecciones privadas (Escuela de Música)*",
+      "category": "Matriculación",
+      "section": "Matriculación",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-01",
+      "end": "2027-09-10",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-48fd6a1d52",
+      "title": "Inicio de docencia (Grado)",
+      "category": "Académico",
+      "section": "Docencia",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-02",
+      "end": "2027-12-07",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-e02a6b7718",
+      "title": "Inicio de docencia (Postgrado)",
+      "category": "Académico",
+      "section": "Docencia",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-02",
+      "end": "2027-12-14",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-3f81182a9a",
+      "title": "Inicio de clases, Cursos especiales y tutorías (Postgrado)",
+      "category": "Académico",
+      "section": "Docencia",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-09",
+      "end": "2027-12-13",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-f3a3c5d52b",
+      "title": "Fecha límite envío actas supletorias a registro (Grado y Postgrado)",
+      "category": "Académico",
+      "section": "Actas de notas",
+      "period": "Mayo-Agosto",
+      "start": "2027-09-10",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-a36875c48d",
+      "title": "Pago derecho a investidura",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "NOVIEMBRE — ORDINARIA*",
+      "start": "2027-09-15",
+      "end": "2027-09-18",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-66a146626a",
+      "title": "3er. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-16",
+      "end": "2027-10-15",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-fc3f80cb16",
+      "title": "Acumulado 1",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-09-20",
+      "end": "2027-09-27",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-c698255916",
+      "title": "Evaluación Diferida",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-10-01",
+      "end": "2027-11-30",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-34cbcbe557",
+      "title": "4to. Pago",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-10-16",
+      "end": "2027-11-16",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pagos-995911b0c7",
+      "title": "Cursos Especiales y Tutorías",
+      "category": "Pagos",
+      "section": "Pagos",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-10-16",
+      "end": "2027-11-16",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-250499ff62",
+      "title": "Acumulado 2",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-10-18",
+      "end": "2027-10-23",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-af39894a2b",
+      "title": "Acumulado 3",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-11-15",
+      "end": "2027-11-20",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-graduaciones-0e0f2818fa",
+      "title": "Fecha de graduación*",
+      "category": "Graduaciones",
+      "section": "Graduaciones",
+      "period": "NOVIEMBRE — ORDINARIA*",
+      "start": "2027-11-18",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-6376d9a64b",
+      "title": "Evaluación Final",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-12-06",
+      "end": "2027-12-13",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-pruebas-349b824460",
+      "title": "Evaluación Final Diferida",
+      "category": "Pruebas",
+      "section": "Evaluaciones",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-12-13",
+      "end": "2027-12-17",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "title": "Vacaciones Colectivas 2027-2028",
+      "category": "Académico",
+      "section": "Vacaciones",
+      "period": "Septiembre-Diciembre",
+      "start": "2027-12-23",
+      "end": "2028-01-04",
+      "sources": [
+        "pdf-2027"
+      ],
+      "id": "pdf-academico-vacaciones-2027-2028"
+    },
+    {
+      "status": "pending",
+      "affectsClasses": false,
+      "id": "web-academico-e4de437fd9",
+      "title": "Fecha límite envío actas supletorias a registro (Grado y Postgrado)",
+      "category": "Académico",
+      "section": "Actas de notas",
+      "period": "Septiembre-Diciembre",
+      "start": "2028-01-14",
+      "sources": [
+        "web-2027",
+        "pdf-2027"
+      ]
+    }
+  ]
+}

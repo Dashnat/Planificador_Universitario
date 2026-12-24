@@ -1,6 +1,6 @@
 /* Service worker del Planificador universitario. Estrategia completa y pasos para publicar: docs/FASE10-RENDIMIENTO.md
    Guarda la app para que abra sin internet. Al publicar una actualización cambia VERSION aquí y en <meta name="unitrack-version"> de index.html. */
-const VERSION = 'plan-v76';
+const VERSION = 'plan-v77';
 // La app: página, módulos, manifiesto e iconos. Son un conjunto: si falta uno, la versión no se instala y sigue la anterior.
 const SHELL = ['./index.html', './js/pensum-personal.js', './js/notificaciones.js', './js/android.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   './js/unitrack/cloud.js', './js/unitrack/config.js', './js/unitrack/sdk.js', './js/unitrack/session.js', './js/unitrack/auth-service.js',

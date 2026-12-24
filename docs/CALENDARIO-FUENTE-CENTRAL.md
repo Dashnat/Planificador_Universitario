@@ -2,7 +2,7 @@
 
 Rama: `feature/fuente-central-calendario` (parte de `0255bc4`). Esta fase **no** modifica `main`, **no** despliega, **no** conecta Firebase, **no** toca `S.acad`, **no** cambia el contrato `unphu-calendar/1` y **no** muestra notificaciones. Las secciones 0–8 describen el extractor (Fase 2); la sección 9 en adelante, la **publicación centralizada y su actualización diaria**, que se agregó después y sí conecta la app (`index.html`, solo la parte institucional: dirección estable y frecuencia de consulta).
 
-> **Decisión vigente (20 dic 2026, del propietario):** no habrá automatización diaria. El calendario se actualiza **a mano** cuando la UNPHU publique uno nuevo; el cron sigue comentado y no se repara. Procedimiento: [`CALENDARIO-ACTUALIZACION-MANUAL.md`](CALENDARIO-ACTUALIZACION-MANUAL.md). Lo que sigue en este documento sobre la actualización diaria (§9.4 y §9.7, pasos 4–8) queda como **historial y referencia técnica**, no como plan.
+> **Decisión vigente (20 dic 2026, del propietario):** no habrá automatización diaria. El calendario se actualiza **a mano** cuando la UNPHU publique uno nuevo; el cron sigue comentado y no se repara. Procedimiento: [`CALENDARIO-ACTUALIZACION-MANUAL.md`](CALENDARIO-ACTUALIZACION-MANUAL.md); distribución actual: [`FASE11-CALENDARIO-INSTITUCIONAL.md`](FASE11-CALENDARIO-INSTITUCIONAL.md). Lo que sigue en este documento sobre la actualización diaria (§9.4 y §9.7, pasos 4–8) queda como **historial y referencia técnica**, no como plan.
 
 ## Estado actual (comprobado el 19 dic 2026 contra el repositorio y el remoto)
 

@@ -2,16 +2,18 @@
 /* UniTrack · paquete web para Android (Capacitor).
  *
  * La aplicación NO se reescribe ni se duplica: index.html y js/ de la raíz son la única fuente. Este script arma la carpeta `www/` (que Capacitor
- * copia dentro de la app) a partir de ellos y hace solo tres cosas que la versión web no necesita:
+ * copia dentro de la app) a partir de ellos y hace solo cuatro cosas que la versión web no necesita:
  *   1. Empaqueta el SDK de Firebase (la MISMA versión que usa la web) en www/vendor/firebase/, para que iniciar la app o la sesión no dependa de un CDN.
  *   2. Guarda la tipografía Inter dentro de la app (www/vendor/fonts/) en lugar de pedirla a Google Fonts.
- *   3. Deja fuera lo que no sirve en el teléfono (Service Worker, pruebas, documentación, herramientas, datos del extractor).
+ *   3. Incluye el calendario institucional publicado (data/calendar/publicado): la app trae fechas desde la primera apertura, aun sin internet.
+ *   4. Deja fuera lo que no sirve en el teléfono (Service Worker, pruebas, documentación, herramientas, datos del extractor).
  * Los cambios a index.html se hacen SOBRE LA COPIA de www/; el index.html de la raíz no se toca. `www/` está en .gitignore: se reconstruye siempre.
  *
  * Uso:  npm run android:web      (solo arma www/)
  *       npm run android:sync     (arma www/ y lo copia al proyecto Android)
  */
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +49,15 @@ copiarCarpeta(abs('js'), path.join(WWW, 'js'));
 for (const f of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon.png', 'mapa-campus.jpg', 'pdf.min.js', 'pdf.worker.min.js', 'LICENSE-pdfjs.txt']) {
   if (!fs.existsSync(abs(f))) fallar('Falta ' + f);
   copiar(abs(f), path.join(WWW, f));
+}
+
+/* ---------- 2b. calendario institucional: el manifiesto y el archivo que señala, comprobados por su huella ---------- */
+{
+  const dir = p => abs('data', 'calendar', 'publicado', p), destino = p => path.join(WWW, 'data', 'calendar', 'publicado', p);
+  const { path: archivo, sha256 } = JSON.parse(fs.readFileSync(dir('manifest.json'), 'utf8')).calendar;
+  if (createHash('sha256').update(fs.readFileSync(dir(archivo))).digest('hex') !== sha256) fallar('El calendario publicado no coincide con su huella. Vuelve a prepararlo con «python -m scripts.calendario.gestionar publicar».');
+  copiar(dir('manifest.json'), destino('manifest.json'));
+  copiar(dir(archivo), destino(archivo));
 }
 
 /* ---------- 3. index.html: solo la copia ---------- */
