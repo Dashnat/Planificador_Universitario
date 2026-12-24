@@ -1,6 +1,6 @@
 /* Service worker del Planificador universitario.
    Guarda la app para que abra sin internet. Cambia VERSION al publicar una actualización. */
-const VERSION = 'plan-v74';
+const VERSION = 'plan-v75';
 // 'reload' ignora la caché HTTP del servidor: así una versión nueva nunca guarda archivos viejos.
 // Archivos sin los que la app no abre: si falta alguno, la instalación falla (y se reintenta).
 const SHELL = ['./', './index.html', './js/pensum-personal.js', './js/notificaciones.js', './js/android.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
@@ -15,6 +15,40 @@ const OPCIONALES = ['./pdf.min.js', './pdf.worker.min.js',
   './js/unitrack/sincronizador.js', './js/unitrack/nube-firestore.js', './js/unitrack/conflictos-texto.js', './js/unitrack/decisiones-ui.js'];
 // Servicios de Google/Firebase (inicio de sesión y Firestore): NUNCA se interceptan ni se guardan (llevan sesiones y datos de la persona).
 const SIN_INTERCEPTAR = new Set(['firestore.googleapis.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com', 'www.googleapis.com', 'apis.google.com', 'firebaseinstallations.googleapis.com', 'unitrack-8e9ff.firebaseapp.com']);
+
+// Red que conecta pero no contesta (wifi saturado): si hay copia guardada, se espera esto y se abre la copia.
+const ESPERA_RED = 3000;
+// Páginas abiertas desde la copia: todo lo suyo sale también de la copia, para no mezclar versiones ni repetir la espera por cada archivo.
+const DESDE_COPIA = new Set();
+
+// La página y sus módulos se guardan juntos al instalar cada VERSION. Aquí solo se completa lo que faltara: reemplazar piezas sueltas dejaría,
+// si la red se corta a media carga, una copia con la página de una versión y los módulos de otra.
+function completar(clave, r) {
+  if (!r.ok) return;
+  const cp = r.clone();
+  caches.open(VERSION).then(c => c.match(clave).then(ya => ya || c.put(clave, cp)));
+}
+
+/* Primero la red (para ver actualizaciones); la copia guardada, si la red falla o no contesta a tiempo. Sin copia, se sigue esperando a la red. */
+function abrirPagina(e) {
+  const corte = new AbortController();
+  let contesto = false, reloj;
+  const usar = c => { if (c && e.resultingClientId) DESDE_COPIA.add(e.resultingClientId); return c; };
+  const red = fetch(e.request, { cache: 'no-cache', signal: corte.signal }).then(r => {
+    contesto = true; clearTimeout(reloj);
+    completar('./index.html', r);
+    return r;
+  }).catch(() => { clearTimeout(reloj); return caches.match('./index.html').then(usar); });
+  const limite = new Promise(listo => {
+    reloj = setTimeout(async () => {
+      const c = await caches.match('./index.html');
+      if (!c || contesto) return;
+      listo(usar(c));
+      corte.abort(); // la página ya se abrió: no hace falta seguir esperando
+    }, ESPERA_RED);
+  });
+  return Promise.race([red, limite]);
+}
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -39,19 +73,13 @@ self.addEventListener('fetch', e => {
   if (SIN_INTERCEPTAR.has(url.hostname)) return; // el navegador lo resuelve directamente
   // Datos del calendario institucional (JSON): siempre de la red; la app guarda su propia copia aparte. Nunca se cachean aquí.
   if ((req.headers.get('accept') || '') === 'application/json') return;
-  // Páginas: primero la red (para ver actualizaciones), y si no hay internet, la copia guardada.
-  if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put('./index.html', cp)); } return r; })
-        .catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
+  if (req.mode === 'navigate') { e.respondWith(abrirPagina(e)); return; }
+  if (DESDE_COPIA.has(e.clientId)) { e.respondWith(caches.match(req).then(c => c || fetch(req))); return; }
   // Módulos de la app (js/…): primero la red, y la copia guardada solo si no hay internet. Con «copia primero» una actualización tardaba una
   // recarga extra en verse (la primera recarga todavía usaba el módulo viejo): así una versión nueva se ve en la primera recarga.
   if (mismo && /\/js\/.+\.js$/.test(url.pathname)) {
     e.respondWith(
-      fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); } return r; })
+      fetch(req, { cache: 'no-cache' }).then(r => { completar(req, r); return r; })
         .catch(() => caches.match(req))
     );
     return;

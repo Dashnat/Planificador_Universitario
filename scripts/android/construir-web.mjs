@@ -53,7 +53,7 @@ for (const f of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-5
 let html = fs.readFileSync(abs('index.html'), 'utf8');
 const nl = html.includes('\r\n') ? '\r\n' : '\n';
 const antes = html.length;
-const reFuentes = /<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">\s*<link href="https:\/\/fonts\.googleapis\.com\/css2[^"]*" rel="stylesheet">/;
+const reFuentes = /<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">\s*<link href="https:\/\/fonts\.googleapis\.com\/css2[^"]*" rel="stylesheet"[^>]*>/;
 if (!reFuentes.test(html)) fallar('No encontré las líneas de Google Fonts en index.html (¿cambió el encabezado?). Actualiza scripts/android/construir-web.mjs.');
 html = html.replace(reFuentes, '<link rel="stylesheet" href="vendor/fonts/inter.css">');
 if (!html.includes('</head>')) fallar('index.html no tiene </head>.');
