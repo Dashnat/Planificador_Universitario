@@ -90,7 +90,7 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
         c.actual.input.value = ''; c.nueva.input.value = ''; c.confirmar.input.value = '';
         panel = '';
         mensajeClave = { texto: 'Contraseña actualizada. La próxima vez inicia sesión con la nueva.', tipo: 'ok' };
-        puente.toast('Contraseña actualizada.');
+        puente.toast('Contraseña actualizada.', true);
         pintarAhora();
       });
     } },
@@ -218,7 +218,7 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
           ponerAviso(aviso, '', 'ok');
           const est = sync.estado.actual();
           if (est.estado === 'error') ponerAviso(aviso, est.detalle, 'err');
-          else puente.toast(est.estado === 'decision' ? 'Sincronización activada. Hay cambios que necesitan tu decisión.' : 'Sincronización activada.');
+          else puente.toast(est.estado === 'decision' ? 'Sincronización activada. Hay cambios que necesitan tu decisión.' : 'Sincronización activada.', est.estado !== 'decision');
         } else { await sync.desactivar(uid); ponerAviso(aviso, '', 'ok'); puente.toast('Sincronización apagada. Tus datos siguen en este dispositivo y en tu cuenta.'); }
       } catch (err) {
         casilla.checked = !casilla.checked;
@@ -226,7 +226,7 @@ export function crearPaginaCuenta({ sesion, puente, ui, sync, decisiones }) {
           // los datos de este dispositivo ya se sincronizaron con OTRA cuenta: solo se suben a esta si la persona lo confirma
           puente.dialogo('¿Subir los datos de este dispositivo a esta cuenta?', err.message, [{ t: 'Cancelar' }, { t: 'Subir a esta cuenta', pri: true, fn: async () => {
             casilla.disabled = true; casilla.checked = true; ponerAviso(aviso, 'Haciendo una copia de seguridad y sincronizando…', 'ok');
-            try { await sync.activar(uid, { confirmarOtraCuenta: true }); ponerAviso(aviso, '', 'ok'); puente.toast('Sincronización activada.'); }
+            try { await sync.activar(uid, { confirmarOtraCuenta: true }); ponerAviso(aviso, '', 'ok'); puente.toast('Sincronización activada.', true); }
             catch (e2) { casilla.checked = false; ponerAviso(aviso, (e2 && e2.message) || 'No se pudo activar la sincronización.', 'err'); }
             finally { casilla.disabled = false; pintarEstadoSync(); }
           } }]);

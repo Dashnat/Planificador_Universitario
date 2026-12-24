@@ -11,7 +11,7 @@
  *   alAutenticar(i)  → se llama al terminar un registro o un inicio de sesión (la app sigue con carrera/pensum o con lo que estaba haciendo)
  *   alPerfilNube(p)  → llegó el perfil de la nube (al iniciar sesión o porque otro dispositivo lo cambió): la app actualiza nombre y pantalla
  *   alCerrarSesion() / alCuentaEliminada() / irAMiCuenta() → la app actualiza su pantalla
- *   toast(msg)       → aviso en pantalla
+ *   toast(msg, ok)   → aviso en pantalla (ok: con el visto de «completado»)
  */
 import { FLAGS, STORAGE_KEYS } from './config.js';
 import { getFirebase } from './sdk.js';
