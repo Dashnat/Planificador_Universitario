@@ -280,8 +280,9 @@ class Versiones(Base):
         p = self.instalada()
         self.srv.version = 2
         self.srv.cuelga('^(js/|sw)')  # llega la página nueva y la red se corta antes de los módulos
-        p.goto(self.srv.url + 'index.html', wait_until='commit')
-        p.wait_for_function('() => window.__pagina === 2')
+        self.abrir(p)
+        self.assertEqual(p.evaluate(MARCAS), [1, 1], 'sin sus módulos, la página nueva no se muestra: abre la anterior')
+        p.wait_for_function('() => !!window.UniTrackCloud', timeout=2000)  # completa, también los módulos de la cuenta
         p.wait_for_timeout(500)
         p.context.set_offline(True)
         self.abrir(p)

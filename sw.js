@@ -1,69 +1,182 @@
-/* Service worker del Planificador universitario.
-   Guarda la app para que abra sin internet. Cambia VERSION al publicar una actualización. */
-const VERSION = 'plan-v75';
-// 'reload' ignora la caché HTTP del servidor: así una versión nueva nunca guarda archivos viejos.
-// Archivos sin los que la app no abre: si falta alguno, la instalación falla (y se reintenta).
-const SHELL = ['./', './index.html', './js/pensum-personal.js', './js/notificaciones.js', './js/android.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
-// Archivos que mejoran la experiencia (lector de PDF local): se guardan uno a uno y, si faltan, no impiden instalar.
-const OPCIONALES = ['./pdf.min.js', './pdf.worker.min.js',
-  // Cuenta UniTrack (Firebase): módulos propios, para que la app abra igual sin internet.
+/* Service worker del Planificador universitario. Estrategia completa y pasos para publicar: docs/FASE10-RENDIMIENTO.md
+   Guarda la app para que abra sin internet. Al publicar una actualización cambia VERSION aquí y en <meta name="unitrack-version"> de index.html. */
+const VERSION = 'plan-v76';
+// La app: página, módulos, manifiesto e iconos. Son un conjunto: si falta uno, la versión no se instala y sigue la anterior.
+const SHELL = ['./index.html', './js/pensum-personal.js', './js/notificaciones.js', './js/android.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   './js/unitrack/cloud.js', './js/unitrack/config.js', './js/unitrack/sdk.js', './js/unitrack/session.js', './js/unitrack/auth-service.js',
-  './js/unitrack/auth-errors.js', './js/unitrack/foto.js', './js/unitrack/validators.js', './js/unitrack/account-ui.js', './js/unitrack/firestore-service.js',
-  './js/unitrack/data-model.js', './js/unitrack/sync-core.js', './js/unitrack/sync-service.js', './js/unitrack/dom.js', './js/unitrack/cuenta-pagina.js',
-  './js/unitrack/observador.js', './js/unitrack/modelo.js', './js/unitrack/fusion.js', './js/unitrack/motor.js', './js/unitrack/sombra.js',
-  './js/unitrack/cola.js', './js/unitrack/estado-sync.js', './js/unitrack/dispositivo.js',
+  './js/unitrack/auth-errors.js', './js/unitrack/foto.js', './js/unitrack/validators.js', './js/unitrack/account-ui.js',
+  './js/unitrack/firestore-service.js', './js/unitrack/data-model.js', './js/unitrack/sync-core.js', './js/unitrack/sync-service.js',
+  './js/unitrack/dom.js', './js/unitrack/cuenta-pagina.js', './js/unitrack/observador.js', './js/unitrack/modelo.js', './js/unitrack/fusion.js',
+  './js/unitrack/motor.js', './js/unitrack/sombra.js', './js/unitrack/cola.js', './js/unitrack/estado-sync.js', './js/unitrack/dispositivo.js',
   './js/unitrack/sincronizador.js', './js/unitrack/nube-firestore.js', './js/unitrack/conflictos-texto.js', './js/unitrack/decisiones-ui.js'];
+// Mapa del campus: no se descarga al instalar; se guarda la primera vez que se pide y las versiones siguientes lo conservan.
+const MAPA = './mapa-campus.jpg';
+// Lector de PDF: en una instalación nueva puede faltar sin impedir que la app se instale.
+const OPCIONALES = ['./pdf.min.js', './pdf.worker.min.js', MAPA];
+// Archivos que casi nunca cambian, con su huella SHA-256: si la copia de la versión anterior la cumple, se reutiliza sin descargar. GitHub Pages
+// cambia el ETag de TODOS los archivos en cada publicación, así que preguntar al servidor no basta. Si cambias uno, actualiza su huella (hay una prueba que lo exige).
+const HUELLAS = {
+  './pdf.min.js': '5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154f0c0b1566946',
+  './pdf.worker.min.js': 'feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b',
+  './icon-192.png': '2127fae2840c5e20d8fbd50d1abbc63e167868bd93d5a904619802bebb791f70',
+  './icon-512.png': '774697151b8cbae29781671bc2e708ff919deb2092a6d3fffe0eaaf4c3a10daf',
+  './apple-touch-icon.png': '6a0fe576c0c033150040fb5be137d8cb40e60d8221b7b4acd31386785967739d',
+  './mapa-campus.jpg': 'a66ed063ae43a20f1ca669b1c9ddef873b69f6df43e8a2e22d8b788bcbc8a14a'
+};
 // Servicios de Google/Firebase (inicio de sesión y Firestore): NUNCA se interceptan ni se guardan (llevan sesiones y datos de la persona).
 const SIN_INTERCEPTAR = new Set(['firestore.googleapis.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com', 'www.googleapis.com', 'apis.google.com', 'firebaseinstallations.googleapis.com', 'unitrack-8e9ff.firebaseapp.com']);
 
-// Red que conecta pero no contesta (wifi saturado): si hay copia guardada, se espera esto y se abre la copia.
+// Red que conecta pero no contesta (wifi saturado): si pasa este tiempo sin que llegue nada, se usa la copia guardada.
 const ESPERA_RED = 3000;
-// Páginas abiertas desde la copia: todo lo suyo sale también de la copia, para no mezclar versiones ni repetir la espera por cada archivo.
-const DESDE_COPIA = new Set();
 
-// La página y sus módulos se guardan juntos al instalar cada VERSION. Aquí solo se completa lo que faltara: reemplazar piezas sueltas dejaría,
-// si la red se corta a media carga, una copia con la página de una versión y los módulos de otra.
+/* UNA PÁGINA, UNA VERSIÓN. La página nunca usa módulos de otra versión:
+   - Si la red trae una página distinta de la guardada, no se muestra hasta tener su versión completa; si no se completa, se abre la anterior, entera.
+   - Cada módulo se pide con la versión de su página (?v=plan-vN, ver index.html), así que ni el navegador ni este archivo pueden confundirlos.
+   PAGINAS recuerda las que se abrieron desde una copia: todo lo suyo sale de esa misma copia. */
+const PAGINAS = new Map();
+const copia = (u, version) => caches.match(u, { cacheName: version, ignoreSearch: true });
+const numero = v => (/^plan-v\d+/.exec(v) || [''])[0];
+let avance = 0; // último momento en que llegó algo de la red
+const sinAvance = () => new Promise(listo => {
+  avance = Date.now();
+  (function mira() { const falta = avance + ESPERA_RED - Date.now(); if (falta > 0) setTimeout(mira, falta); else listo(); })();
+});
+
+// Guarda en la copia lo que faltara (el mapa). Nunca reemplaza piezas de una versión ya instalada.
 function completar(clave, r) {
   if (!r.ok) return;
   const cp = r.clone();
   caches.open(VERSION).then(c => c.match(clave).then(ya => ya || c.put(clave, cp)));
 }
 
-/* Primero la red (para ver actualizaciones); la copia guardada, si la red falla o no contesta a tiempo. Sin copia, se sigue esperando a la red. */
-function abrirPagina(e) {
-  const corte = new AbortController();
-  let contesto = false, reloj;
-  const usar = c => { if (c && e.resultingClientId) DESDE_COPIA.add(e.resultingClientId); return c; };
-  const red = fetch(e.request, { cache: 'no-cache', signal: corte.signal }).then(r => {
-    contesto = true; clearTimeout(reloj);
-    completar('./index.html', r);
-    return r;
-  }).catch(() => { clearTimeout(reloj); return caches.match('./index.html').then(usar); });
-  const limite = new Promise(listo => {
-    reloj = setTimeout(async () => {
-      const c = await caches.match('./index.html');
-      if (!c || contesto) return;
-      listo(usar(c));
-      corte.abort(); // la página ya se abrió: no hace falta seguir esperando
-    }, ESPERA_RED);
-  });
-  return Promise.race([red, limite]);
+// GitHub Pages envía max-age=600: con «no-cache» el navegador vuelve a pedir los módulos aquí en vez de reutilizar los de su memoria.
+function sinMemoria(r) {
+  if (!r || !r.ok) return r;
+  const cabeceras = new Headers(r.headers);
+  cabeceras.set('cache-control', 'no-cache');
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: cabeceras });
 }
 
-self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(VERSION)
-      .then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))).then(() => Promise.all(OPCIONALES.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => null)))))
-      .then(() => self.skipWaiting())
-  );
+// La versión que el sitio publica en este momento.
+async function publicada() {
+  const r = await fetch('./sw.js', { cache: 'no-cache' });
+  return r.ok ? (/VERSION = '([^']+)'/.exec(await r.text()) || [])[1] : null;
+}
+
+/* El sitio tiene una página distinta: instala su versión (todo o nada) y devuelve [versión, página] cuando está completa. */
+async function versionNueva(html) {
+  const reg = self.registration, v = await publicada(), anotar = () => { avance = Date.now(); };
+  anotar();
+  if (!v || v === VERSION) throw new Error('la página cambió sin cambiar VERSION');
+  const instala = reg.update();
+  // Mientras se instala, el navegador solo descarga de 3 en 3. Aquí no hay ese límite: se traen a la vez y la instalación los toma de la caché HTTP.
+  SHELL.filter(u => u.startsWith('./js/')).forEach(u => fetch(u + '?v=' + v, { cache: 'force-cache' }).then(anotar, () => {}));
+  await instala;
+  anotar();
+  const w = reg.installing || reg.waiting;
+  if (w) await new Promise((listo, falla) => {
+    const mira = () => { if (w.state === 'redundant') falla(new Error('no se completó')); else if (w.state !== 'installing') listo(); };
+    w.addEventListener('statechange', mira); mira();
+  });
+  for (const k of await caches.keys()) {
+    const c = k !== VERSION && k.startsWith('plan-v') && await copia('./index.html', k);
+    if (c && await c.clone().text() === html) return [k, c];
+  }
+  throw new Error('no hay una versión completa de esa página');
+}
+
+/* Primero la red (para ver actualizaciones). Si falla, no contesta o su versión no se completa, la copia. Sin copia, se espera a la red. */
+async function abrirPagina(e) {
+  const guardada = await copia('./index.html', VERSION), corte = new AbortController();
+  const red = fetch(e.request, { cache: 'no-cache', signal: corte.signal });
+  if (!guardada) return red;
+  const elegir = async () => {
+    const r = await red;
+    if (r.type === 'opaqueredirect') return [null, r];
+    if (!r.ok) throw new Error('la página responde ' + r.status);
+    const html = await r.text();
+    avance = Date.now();
+    return html === await guardada.clone().text() ? [null, guardada] : versionNueva(html);
+  };
+  const [version, r] = await Promise.race([elegir().catch(() => null), sinAvance()]) || [VERSION, guardada];
+  if (version && e.resultingClientId) PAGINAS.set(e.resultingClientId, version);
+  if (version === VERSION) corte.abort(); // se abrió la copia: no hace falta seguir esperando
+  return r;
+}
+
+async function abrirModulo(e, url) {
+  const v = url.searchParams.get('v');
+  const version = PAGINAS.get(e.clientId) || (v && numero(v) !== numero(VERSION) ? v : VERSION);
+  const c = await copia(e.request, version);
+  if (version !== VERSION || PAGINAS.has(e.clientId)) return c || Response.error(); // antes sin el módulo que con el de otra versión
+  const red = fetch(e.request, { cache: 'no-cache' });
+  if (!c) return red;
+  // Página de esta versión, abierta con la red: el módulo de la red solo vale si es el mismo o si el sitio no ha cambiado de versión entretanto.
+  const elegir = async () => {
+    const r = await red;
+    if (!r.ok) return c;
+    return await r.clone().text() === await c.clone().text() || await publicada() === VERSION ? r : c;
+  };
+  const seguir = () => { PAGINAS.set(e.clientId, VERSION); return c; };
+  return Promise.race([elegir().catch(seguir), new Promise(listo => setTimeout(listo, ESPERA_RED)).then(() => seguir())]);
+}
+
+/* Las copias anteriores se borran cuando ninguna página abierta las necesita: cada página avisa al terminar de cargar sus módulos. */
+const CARGADAS = new Set();
+async function limpiar() {
+  if (!(await self.clients.matchAll({ type: 'window' })).every(c => CARGADAS.has(c.id))) return;
+  if (self.registration.installing || self.registration.waiting || (self.serviceWorker && self.serviceWorker.state === 'redundant')) return; // hay otra más nueva
+  await Promise.all((await caches.keys()).filter(k => k !== VERSION && k !== 'unitrack-notif').map(k => caches.delete(k)));
+}
+self.addEventListener('message', e => {
+  const tipo = e.data && e.data.tipo;
+  if (tipo === 'unitrack-avance') avance = Date.now(); // la versión que se está instalando recibió otro archivo
+  if (tipo === 'unitrack-activa') self.skipWaiting(); // sigue en espera aunque ya lo pidió al instalarse (ver index.html)
+  if (tipo === 'unitrack-cargada' && e.source) { CARGADAS.add(e.source.id); e.waitUntil(limpiar()); }
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== 'unitrack-notif').map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
-});
+async function huella(r) {
+  const h = await crypto.subtle.digest('SHA-256', await r.clone().arrayBuffer());
+  return Array.from(new Uint8Array(h), x => x.toString(16).padStart(2, '0')).join('');
+}
+
+/* Un archivo de la versión nueva: la copia anterior si es fija e idéntica; si no, de la red. Los módulos llevan su versión en la dirección, así que vale
+   el que la página acabe de descargar («force-cache»). Lo demás pregunta al servidor («no-cache»): si no cambió responde 304 y no se descarga otra vez. */
+async function traer(u) {
+  const previa = await caches.match(u);
+  if (previa && HUELLAS[u] && await huella(previa) === HUELLAS[u]) return [u, previa];
+  if (u === MAPA && !previa) return null;
+  try {
+    const url = u === './index.html' ? './' : u.startsWith('./js/') ? u + '?v=' + VERSION : u;
+    let r = await fetch(url, { cache: u.startsWith('./js/') ? 'force-cache' : 'no-cache' });
+    if (!r.ok) r = await fetch(url, { cache: 'reload' }); // que un error guardado por el navegador no impida reintentarlo
+    if (!r.ok) throw new Error(u + ' ' + r.status);
+    await r.clone().arrayBuffer(); // completo: un corte a mitad del archivo cuenta como fallo
+    if (self.registration.active) self.registration.active.postMessage({ tipo: 'unitrack-avance' });
+    return [u, r];
+  } catch (err) {
+    if (previa || !OPCIONALES.includes(u)) throw err; // lo que ya se tenía no se pierde por actualizar
+    return null;
+  }
+}
+
+/* Primero se reúne la versión entera y solo entonces se guarda. Si algo falla no se escribe nada: sigue la versión anterior y el navegador lo reintenta. */
+async function instalar() {
+  const opcionales = Promise.all(OPCIONALES.map(traer)), app = Promise.all(SHELL.map(traer)).then(async l => {
+    if (await publicada() !== VERSION) throw new Error('se publicó otra versión durante la descarga'); // lo reunido podría mezclar las dos
+    return l;
+  });
+  const [[pagina, ...resto], extra] = await Promise.all([app, opcionales]);
+  const nueva = !(await caches.has(VERSION));
+  try {
+    const c = await caches.open(VERSION);
+    await Promise.all([...resto, ...extra.filter(Boolean)].map(([u, r]) => c.put(u, r)));
+    await c.put(...pagina); // al final: si está la página, la versión está completa
+  } catch (err) { if (nueva) await caches.delete(VERSION); throw err; }
+}
+self.addEventListener('install', e => { e.waitUntil(instalar().then(() => self.skipWaiting())); });
+
+self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -73,24 +186,16 @@ self.addEventListener('fetch', e => {
   if (SIN_INTERCEPTAR.has(url.hostname)) return; // el navegador lo resuelve directamente
   // Datos del calendario institucional (JSON): siempre de la red; la app guarda su propia copia aparte. Nunca se cachean aquí.
   if ((req.headers.get('accept') || '') === 'application/json') return;
-  if (req.mode === 'navigate') { e.respondWith(abrirPagina(e)); return; }
-  if (DESDE_COPIA.has(e.clientId)) { e.respondWith(caches.match(req).then(c => c || fetch(req))); return; }
-  // Módulos de la app (js/…): primero la red, y la copia guardada solo si no hay internet. Con «copia primero» una actualización tardaba una
-  // recarga extra en verse (la primera recarga todavía usaba el módulo viejo): así una versión nueva se ve en la primera recarga.
-  if (mismo && /\/js\/.+\.js$/.test(url.pathname)) {
-    e.respondWith(
-      fetch(req, { cache: 'no-cache' }).then(r => { completar(req, r); return r; })
-        .catch(() => caches.match(req))
-    );
+  if (req.mode === 'navigate') {
+    const base = new URL('./', self.location).pathname;
+    e.respondWith(url.pathname === base || url.pathname === base + 'index.html' ? abrirPagina(e) : fetch(req).catch(() => copia('./index.html', VERSION)));
     return;
   }
-  // Archivos propios: copia guardada y se refresca en segundo plano.
+  if (mismo && /\/js\/.+\.js$/.test(url.pathname)) { e.respondWith(abrirModulo(e, url).then(sinMemoria)); return; }
+  // Archivos propios (iconos, lector de PDF, mapa): la copia de esta versión, sin volver a pedirla. Si no está, de la red, y se guarda.
   if (mismo) {
     e.respondWith(
-      caches.match(req).then(hit => {
-        const red = fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); } return r; }).catch(() => hit);
-        return hit || red;
-      })
+      copia(req, VERSION).then(c => c || fetch(req, { cache: 'no-cache' }).then(r => { completar(req, r); return r; }))
     );
     return;
   }

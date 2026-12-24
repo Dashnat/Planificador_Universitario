@@ -10,7 +10,7 @@ No hay una segunda interfaz ni una reescritura: la web sigue funcionando sola, s
 ## 1. Arquitectura
 
 ```
-index.html + js/ + manifest + iconos + pdf.js        ← la app web (sin cambios de diseño)
+index.html + js/ + manifest + iconos + mapa + pdf.js  ← la app web (sin cambios de diseño)
         │
         ▼  npm run android:web      (scripts/android/construir-web.mjs)
 www/                                 ← copia lista para el teléfono (generada, NO se versiona)

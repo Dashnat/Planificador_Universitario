@@ -155,8 +155,11 @@ class Sync(Ayudas):
         self.igual_plan(a, b)
         for p in (a, b):
             self.ir_cuenta(p)
-            p.wait_for_selector('#sy-chip')
-            self.assertEqual(self.estado_sync(p), 'sincronizado')
+            # Al abrir la cuenta puede haber una pasada automática más (unos 20 ms en «sincronizando»): se espera el final. Si acabara en error,
+            # en decisión pendiente o no terminara, esperar_estado falla.
+            self.esperar_estado(p, 'sincronizado')
+            self.sin_preguntas(p)
+        self.igual_plan(a, b)  # esa última pasada no cambió nada
         self.sin_errores(a, b)
 
     def test_cambios_distintos_a_la_vez_se_unen_sin_preguntar(self):

@@ -44,7 +44,7 @@ fs.mkdirSync(WWW, { recursive: true });
 
 /* ---------- 2. archivos de la aplicación (sin duplicar nada a mano: se copian tal cual) ---------- */
 copiarCarpeta(abs('js'), path.join(WWW, 'js'));
-for (const f of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon.png', 'pdf.min.js', 'pdf.worker.min.js', 'LICENSE-pdfjs.txt']) {
+for (const f of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon.png', 'mapa-campus.jpg', 'pdf.min.js', 'pdf.worker.min.js', 'LICENSE-pdfjs.txt']) {
   if (!fs.existsSync(abs(f))) fallar('Falta ' + f);
   copiar(abs(f), path.join(WWW, f));
 }
