@@ -1,6 +1,22 @@
+# =====================================================================================================================================
+# DESACTIVADO (Fase 17, 2026-12-26). Este flujo NO se ejecuta: su único trabajo lleva «if: false», así que GitHub lo marca como omitido
+# («skipped») sin arrancar ningún servidor, aunque alguien pulse «Run workflow». Se conserva como referencia y porque sus piezas tienen pruebas.
+#
+# Por qué: el propietario decidió que el calendario se mantiene A MANO. Esta extracción contradice esa decisión: publicaría solo lo que diga
+# la página, con una fecha más reciente que la edición manual; se perdería el evento que solo está en el PDF y se elegiría una de las dos
+# fechas de una discrepancia todavía abierta. Además nunca llegó a publicar: sus dos únicas ejecuciones (17/12/2026) abortaron al extraer
+# con el código 3, y por eso la rama `calendario-publicado` no existe.
+#
+# Qué lo sustituye: los datos se editan y publican con scripts/calendario/gestionar.py, GitHub Pages sirve data/calendar/publicado/ desde
+# main, y .github/workflows/validar-calendario.yml comprueba (sin escribir nada) que lo publicado está completo.
+#
+# No quites «if: false» sin cambiar antes esa decisión: volvería a poder publicar datos que nadie revisó.
+# Lo que sigue describe cómo funcionaba.
+# =====================================================================================================================================
+#
 # Actualización diaria del calendario institucional de UniTrack.
 #
-# Qué hace: abre UNA vez la página oficial (https://unphu.edu.do/admisiones/calendario, solo Santo Domingo) con un navegador real,
+# Qué hacía: abre UNA vez la página oficial (https://unphu.edu.do/admisiones/calendario, solo Santo Domingo) con un navegador real,
 # construye y valida el calendario y, solo si hay cambios reales y todo es válido, lo publica como una generación inmutable en la
 # rama `calendario-publicado`. Si algo falla (captura, Cloudflare, estructura, validación, red, credenciales), NO se publica nada y la
 # última generación válida sigue vigente. La app lee https://raw.githubusercontent.com/<repo>/calendario-publicado/latest.json
@@ -12,7 +28,7 @@
 # Notas: GitHub solo ejecuta los flujos programados (y deja lanzarlos a mano) desde la rama por defecto, y desactiva los programados
 # tras 60 días sin actividad en el repositorio. Las acciones están fijadas a la SHA de un commit (verificada con la API de GitHub el
 # 2026-12-16); el comentario indica la versión. Para actualizarlas, resolver la etiqueta nueva a su SHA y cambiar ambos.
-name: Calendario institucional (actualización diaria)
+name: Calendario institucional (extracción automática, DESACTIVADA)
 
 # PROGRAMACIÓN DIARIA PAUSADA A PROPÓSITO hasta completar dos pruebas manuales: 1.ª) comprueba la infraestructura de GitHub Actions
 # (Chrome, Xvfb, permisos, rama de publicación); 2.ª) comprueba el resultado «Sin cambios reales». Solo después de ambas en verde se
@@ -37,7 +53,8 @@ env:
 
 jobs:
   actualizar:
-    name: Extraer, validar y publicar
+    name: Extraer, validar y publicar (desactivado)
+    if: false # DESACTIVADO a propósito: ver el aviso del principio. Nunca se ejecuta, ni lanzándolo a mano
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

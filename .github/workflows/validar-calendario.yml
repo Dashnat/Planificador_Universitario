@@ -1,0 +1,60 @@
+# Comprobación del calendario institucional que se mantiene a mano. SOLO LEE: no extrae, no publica, no escribe en el repositorio.
+#
+# Qué comprueba: que los años de data/calendar/anios son válidos, que data/calendar/publicado está completo y corresponde a su manifiesto
+# (tamaño, SHA-256, versión, número de eventos) y a los años vigentes, y que pasan las pruebas del calendario que no usan navegador ni red.
+#
+# Qué NO hace: no frena a GitHub Pages, que publica main aunque esto quede en rojo. Sirve de aviso, y conviene mirarlo en la rama ANTES de
+# unirla a main. Si algo incompleto llegara a publicarse, la app comprueba la huella y el contrato y conserva la última copia buena.
+#
+# Lo mismo en tu equipo, desde la raíz del repositorio:  python -m scripts.calendario.comprobar_publicado
+# Las acciones están fijadas a la SHA de un commit, las mismas que ya estaban verificadas en calendario-institucional.yml.
+name: Validar calendario institucional
+
+on:
+  push:
+    paths:
+      - 'data/calendar/**'
+      - 'scripts/calendario/**'
+      - 'tools/calendar/**' # la validación del contrato vive en tools/calendar/gate.py
+      - 'tests/calendar/**'
+      - '.github/workflows/validar-calendario.yml'
+  pull_request:
+    paths: # las mismas que en push
+      - 'data/calendar/**'
+      - 'scripts/calendario/**'
+      - 'tools/calendar/**'
+      - 'tests/calendar/**'
+      - '.github/workflows/validar-calendario.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  validar:
+    name: Validar datos y publicación
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: Comprobar los datos y lo publicado
+        run: python -m scripts.calendario.comprobar_publicado
+
+      - name: Ejecutar las pruebas del calendario (sin navegador ni red)
+        run: python -m unittest discover -s tests/calendar -t .

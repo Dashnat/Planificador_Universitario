@@ -1,0 +1,2 @@
+# Lo publicado se comprueba por su huella SHA-256: ninguna conversión de saltos de línea puede tocarlo al clonar (Windows, autocrlf).
+publicado/*.json -text

@@ -160,11 +160,11 @@ class AppConPublicacionEstable(unittest.TestCase):
         self.assertEqual(INST_KEY, 'planificador-universitario:inst-v1')
 
     def test_la_direccion_por_defecto_es_la_publicacion_del_repositorio(self):
-        s = Sesion(self.browser, seed=SEED, inst_payload=None, rutas=[('https://raw.githubusercontent.com/**', self.srv)], espera_ms=100)
+        s = Sesion(self.browser, seed=SEED, inst_payload=None, rutas=[('https://dashnat.github.io/**', self.srv)], espera_ms=100)
         self.addCleanup(s.cerrar)
         # Sesion fuerza una configuración vacía; aquí se quita para ver la dirección que trae la app.
         url = s.page.evaluate("(() => { const c = window.PLANIFICADOR_CONFIG; delete window.PLANIFICADOR_CONFIG; const u = window.__inst.url(); window.PLANIFICADOR_CONFIG = c; return u })()")
-        self.assertEqual(url, 'https://raw.githubusercontent.com/Dashnat/Planificador_Universitario/calendario-publicado/latest.json')
+        self.assertEqual(url, 'https://dashnat.github.io/Planificador_Universitario/data/calendar/publicado/manifest.json')
 
     def test_solo_se_aceptan_direcciones_seguras(self):
         for url, ok in (('http://ejemplo.com/latest.json', False), ('ftp://x/latest.json', False), ('//x/latest.json', False), ('javascript:alert(1)', False),
