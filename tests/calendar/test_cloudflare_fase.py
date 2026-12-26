@@ -21,7 +21,7 @@ from unittest import mock
 
 from tests.calendar.helpers import load_real
 from tests.calendar.test_publication import rmtree
-from tests.calendar.test_snapshot_urls import FakeBrowser, FakePage, FakePW, FakeResp
+from tests.calendar.test_snapshot_urls import FakeBrowser, FakePage, FakePW, FakeResp, pantalla_simulada
 from tools.calendar import publication as pub
 from tools.calendar import run as run_mod
 from tools.calendar import snapshot as snap
@@ -166,10 +166,12 @@ class PWConFase(FakePW):
         return b
 
 
+@contextlib.contextmanager
 def playwright_falso(plan, holder):
     mod = types.ModuleType('playwright.sync_api')
     mod.sync_playwright = lambda: PWConFase(plan, holder)
-    return mock.patch.dict(sys.modules, {'playwright': types.ModuleType('playwright'), 'playwright.sync_api': mod})
+    with mock.patch.dict(sys.modules, {'playwright': types.ModuleType('playwright'), 'playwright.sync_api': mod}), pantalla_simulada():
+        yield
 
 
 def texto_de_todo(carpeta):

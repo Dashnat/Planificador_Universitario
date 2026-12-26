@@ -107,6 +107,7 @@ Ejecutadas el 26/12/2026 en local. La dirección central se simuló: el manifies
 | `test_fase17_distribucion` (descarga, 404, red, tiempo agotado, archivos dañados, versiones, copia propia, sin conexión, discrepancias) | 26 correctas |
 | `test_fase17_sitio` (de la herramienta a la app, y renovación del Service Worker) | 2 correctas |
 | `test_fase17_workflows` (flujos y comprobador, con daños provocados) | 26 correctas |
+| Pruebas del calendario tras corregir el validador (abajo): Windows y simulación de Linux sin pantalla | 323 correctas en cada una |
 | Sitio servido como GitHub Pages, y paso de `plan-v50` a `plan-v51` | Correcto en Chrome y Edge. Datos personales idénticos byte a byte |
 | Firefox | Carga, discrepancia, Service Worker y uso sin red |
 | Android 17 (emulador): web en Chrome y app instalada | 13 comprobaciones correctas. La app, compilada desde una copia temporal de `feature/firebase-unitrack` con la dirección nueva |
@@ -117,9 +118,23 @@ Las pruebas de Firefox, Android y sitio como Pages son anteriores a los últimos
 
 `tests/calendar/test_workflow.py` sí cambia respecto a `main`: es la versión que ya estaba en `feature/firebase-unitrack`. Da otro mensaje al segundo commit para evitar un fallo intermitente; no relaja ninguna comprobación.
 
+### El validador en GitHub: primer fallo y corrección
+
+La primera ejecución en GitHub (51947275055, commit `1c0ff13`) terminó en rojo. El paso que comprueba los datos pasó; falló el de pruebas.
+
+**Causa.** `capture()`, en `tools/calendar/snapshot.py`, exige una pantalla en Linux antes de abrir el navegador, porque el extractor real usa un navegador con ventana. Dos archivos de pruebas simulaban el navegador, pero no la pantalla: en el servidor de GitHub, que no tiene, `capture()` se detenía antes de llegar al simulador. En Windows esa exigencia no se aplica, y por eso no se había visto.
+
+Al reproducir esa condición con el código de `1c0ff13` fallan 34 pruebas, todas con «No hay pantalla»: 19 de `test_cloudflare_fase` y 15 de `test_snapshot_urls`. El registro detallado de GitHub pide iniciar sesión y no se leyó, así que la lista de 34 sale de la reproducción.
+
+**Ninguna necesita pantalla.** Las 34 usan un navegador simulado que no abre ventanas, y el resto de las pruebas del calendario tampoco abre ninguno. Por eso no se instaló Xvfb ni se definió `DISPLAY`: una variable sin servidor gráfico detrás solo habría engañado a la comprobación.
+
+**Corrección.** Esas pruebas simulan ahora también la pantalla (`pantalla_simulada`). No cambian `snapshot.py`, los flujos ni las comprobaciones de ninguna prueba. Se añadió una que no simula la pantalla y exige que, en Linux sin ella, `capture()` se detenga antes de abrir el navegador.
+
+**Alcance.** En el equipo no hay Linux: antes de subirlo se simuló en Windows lo que cambia para estas pruebas (sistema, falta de pantalla, orden de los archivos y permisos). La prueba en Linux real es la ejecución de «Validar calendario institucional» sobre el commit de esta corrección, visible en Actions.
+
 ## 7. Limitaciones
 
-- **Sin comprobar hasta publicar:** los flujos en los servidores de GitHub y el manifiesto servido por Pages. Safari y un teléfono real tampoco se probaron.
+- **Sin comprobar hasta publicar:** el manifiesto servido por Pages. Safari y un teléfono real tampoco se probaron.
 - **Plazo.** Quien ya tiene copia recibe los cambios cuando pasan 6 h desde su última consulta, o al pulsar «Actualizar».
 - **Dos publicaciones en menos de 10 minutos.** Quien entre por primera vez puede ver un error pasajero, porque solo se conservan la versión vigente y la anterior.
 - **Almacenamiento lleno o borrado, y sin red:** no hay fechas de la UNPHU hasta reconectar. Lo personal sigue disponible.

@@ -1,5 +1,6 @@
 """Protección de URL y escritura segura de snapshot.capture(). Sin red ni navegador: se simula Playwright.
 Alcance de la primera versión: solo la vista de Santo Domingo; cualquier acceso a La Vega se rechaza."""
+import contextlib
 import hashlib
 import json
 import os
@@ -149,16 +150,23 @@ class FakePW:
         return False
 
 
+def pantalla_simulada():
+    """El navegador simulado no abre ninguna ventana, así que su pantalla también se simula: estas pruebas miran URL, redirecciones y archivos, y tienen
+    que dar lo mismo en un Linux sin pantalla (GitHub Actions). La exigencia real no se toca: la comprueban test_activacion y, al final de esta clase,
+    test_en_linux_sin_pantalla_se_detiene_antes_de_abrir_el_navegador."""
+    return mock.patch.object(snap, 'display_problem', return_value=None)
+
+
 class CapturaConRedirecciones(unittest.TestCase):
     def setUp(self):
         self.out = os.path.join(tempfile.mkdtemp(prefix='cal-snap-'), 'snap')
         self.addCleanup(shutil.rmtree, os.path.dirname(self.out), True)
         self.browsers = []
 
-    def correr(self, plan, outdir=None):
+    def correr(self, plan, outdir=None, pantalla=pantalla_simulada):
         mod = types.ModuleType('playwright.sync_api')
         mod.sync_playwright = lambda: FakePW(plan, self.browsers)
-        with mock.patch.dict(sys.modules, {'playwright': types.ModuleType('playwright'), 'playwright.sync_api': mod}):
+        with mock.patch.dict(sys.modules, {'playwright': types.ModuleType('playwright'), 'playwright.sync_api': mod}), pantalla():
             return snap.capture(outdir or self.out)
 
     def archivos(self):
@@ -255,6 +263,16 @@ class CapturaConRedirecciones(unittest.TestCase):
 
     def test_sin_tablas_aborta(self):
         self.rechaza({'sin_tablas': True}, 'No aparecieron tablas')
+
+    # --- la exigencia de pantalla, sin simular ---
+    def test_en_linux_sin_pantalla_se_detiene_antes_de_abrir_el_navegador(self):
+        sin_pantalla = {k: v for k, v in os.environ.items() if k not in ('DISPLAY', 'WAYLAND_DISPLAY')}
+        with mock.patch.object(snap, 'sys', types.SimpleNamespace(platform='linux')), mock.patch.dict(os.environ, sin_pantalla, clear=True):
+            with self.assertRaises(CaptureError) as cm:
+                self.correr({}, pantalla=contextlib.nullcontext)
+        self.assertIn('No hay pantalla', str(cm.exception))
+        self.assertEqual(self.browsers, [], 'ni siquiera se abre el navegador')
+        self.assertEqual(self.archivos(), [])
 
 
 if __name__ == '__main__':
