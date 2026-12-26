@@ -387,7 +387,9 @@ class FlujoDeGit(unittest.TestCase):
         self.assertEqual(self.extraer(a, '2026-12-16T23:00:00Z'), 0)
         self.assertEqual(self.extraer(b, '2026-12-16T23:00:00Z'), 0)
         self.assertEqual(self.subir(a).returncode, 0)
-        r = self.subir(b)
+        # Mensaje distinto: con el mismo árbol, autor y mensaje, si los dos commits caen en el mismo segundo salen idénticos (mismo SHA) y el segundo
+        # «push» no cambia nada y termina bien; era la causa de un fallo intermitente de esta prueba (no un defecto del flujo).
+        r = self.subir(b, mensaje='Calendario institucional (segunda ejecución)')
         self.assertNotEqual(r.returncode, 0, 'la segunda subida se rechaza (no es avance rápido); nunca se fuerza')
         # la rama remota quedó exactamente como la dejó la primera ejecución y es válida
         c = self.clon('c')

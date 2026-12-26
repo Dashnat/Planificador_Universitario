@@ -1,6 +1,6 @@
 /* Service worker del Planificador universitario.
    Guarda la app para que abra sin internet. Cambia VERSION al publicar una actualización. */
-const VERSION = 'plan-v50';
+const VERSION = 'plan-v51';
 // 'reload' ignora la caché HTTP del servidor: así una versión nueva nunca guarda archivos viejos.
 // Archivos sin los que la app no abre: si falta alguno, la instalación falla (y se reintenta).
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
@@ -27,12 +27,15 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const mismo = url.origin === self.location.origin;
-  // Datos del calendario institucional (JSON): siempre de la red; la app guarda su propia copia aparte. Nunca se cachean aquí.
+  // Datos del calendario institucional (JSON): siempre de la red. Nunca se cachean aquí: la app guarda la última copia válida en localStorage,
+  // ya comprobada con su huella, y es la que se ve sin conexión. Otra copia aquí podría pasar por una respuesta reciente de la red.
   if ((req.headers.get('accept') || '') === 'application/json') return;
   // Páginas: primero la red (para ver actualizaciones), y si no hay internet, la copia guardada.
   if (req.mode === 'navigate') {
+    // Solo la página de la app reemplaza la copia: abrir otro archivo del sitio en una pestaña (p. ej. el manifiesto del calendario) no puede ocupar su lugar.
+    const base = new URL('./', self.location).pathname, app = url.pathname === base || url.pathname === base + 'index.html';
     e.respondWith(
-      fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put('./index.html', cp)); } return r; })
+      fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok && app) { const cp = r.clone(); caches.open(VERSION).then(c => c.put('./index.html', cp)); } return r; })
         .catch(() => caches.match('./index.html'))
     );
     return;

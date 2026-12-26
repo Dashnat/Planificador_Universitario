@@ -1,5 +1,7 @@
 # Revisión técnica integral de UniTrack (16 dic 2026)
 
+> **Histórico.** Lo que dice del calendario institucional (§1 a §3 y §6) ya no es así: la dirección y la forma de publicarlo cambiaron en la Fase 17 ([`FASE17-CALENDARIO.md`](FASE17-CALENDARIO.md)).
+
 Rama: `feature/fuente-central-calendario`. Alcance: comparar la versión HTML de referencia con el repositorio, verificar la conexión con el calendario institucional y el sistema de publicación, revisar interfaz y funciones, corregir lo justificado y probarlo.
 
 ## 1. Comparación con el HTML de referencia

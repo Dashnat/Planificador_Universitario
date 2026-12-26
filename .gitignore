@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 /publicacion/
 /work/
+# Restos de un guardado interrumpido de la herramienta del calendario (scripts/calendario)
+.tmp-*.json
+/data/calendar/.pendiente.json

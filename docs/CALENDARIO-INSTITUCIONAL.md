@@ -1,6 +1,6 @@
 # Calendario institucional y calendario personal (Fase 1)
 
-Rama: `feature/separacion-calendario-institucional` (parte de `fix/estabilizacion-inicial`, plan-v48). Esta fase **no** publica, **no** despliega y **no** hace merge.
+Rama: `feature/separacion-calendario-institucional` (parte de `fix/estabilizacion-inicial`, plan-v48). Esta fase **no** publica, **no** despliega y **no** hace merge. Lo añadido después (dirección en GitHub Pages, manifiesto, copia propia y discrepancias) está en [`FASE17-CALENDARIO.md`](FASE17-CALENDARIO.md).
 
 La app es un proyecto independiente: no es un sistema oficial de la UNPHU. Las fechas institucionales sirven de apoyo y siempre se invita a verificarlas en https://unphu.edu.do/admisiones/calendario.
 
@@ -28,7 +28,8 @@ No hace falta. No se cambió el esquema (`v: 2`) ni se reescribe ningún registr
 
 Código: sección «Calendario institucional UNPHU» de `index.html` (justo antes de `noClass`).
 
-- **Dirección configurable.** Constante `INST_URL_DEFAULT` (la publicación de `calendario-publicado`, ver `CALENDARIO-FUENTE-CENTRAL.md` §9) o `window.PLANIFICADOR_CONFIG.calendarioInstitucionalUrl` (cadena vacía = desconectado). Solo se acepta `https://` (y `http://localhost` para desarrollo).
+- **Dirección configurable.** Constante `INST_URL_DEFAULT` (el manifiesto que sirve GitHub Pages, ver `FASE17-CALENDARIO.md`) o `window.PLANIFICADOR_CONFIG.calendarioInstitucionalUrl` (cadena vacía = desconectado). Solo se acepta `https://` (y `http://localhost` para desarrollo).
+- **Calendario o manifiesto.** La dirección puede devolver el calendario (sección 3) o un manifiesto `unphu-calendar-feed/1` que lo señala; con manifiesto solo se descarga si la versión cambió y se comprueba su SHA-256. Con la dirección de fábrica se usa además la copia propia `./data/calendar/publicado`.
 - **Sin dirección (configuración vacía) → `not_configured`.** No hay petición de red, no se crea caché y no se muestra ninguna fecha oficial. La pantalla lo dice y enlaza el calendario oficial. No se simula ninguna conexión.
 - **Estados:** `not_configured`, `idle` (configurado, aún sin cargar), `loading`, `ok` (recién descargado), `cached` (usa la última copia válida; hubo un fallo o aún no se reintenta), `error` (sin copia válida y sin poder cargar).
 - **Cuándo consulta:** al abrir la app (~0,7 s), al volver la conexión (`online`) o a la pestaña, **solo si no hay copia o ya tiene más de 6 h** y nunca dos intentos automáticos en menos de 10 min; el botón «Actualizar / Reintentar» siempre consulta. Un único reintento a los 2 s ante tiempo agotado o HTTP 5xx; un 404 se muestra como «Todavía no se ha publicado el calendario institucional».
@@ -77,7 +78,7 @@ Código: sección «Calendario institucional UNPHU» de `index.html` (justo ante
 }
 ```
 
-Obligatorios: `schema`, `version`, `generatedAt`, `events` (no vacía) y en cada evento `id` (`[A-Za-z0-9_.:-]`, ≤ 80), `title` (≤ 200), `start` (`AAAA-MM-DD` real). Todo lo demás es opcional.
+Obligatorios: `schema`, `version`, `generatedAt`, `events` (no vacía) y en cada evento `id` (`[A-Za-z0-9_.:-]`, ≤ 80), `title` (≤ 200), `start` (`AAAA-MM-DD` real). Todo lo demás es opcional, incluidos `startTime` y `endTime` (`HH:MM`), `note` y `discrepancy` (`{field: "start"|"end", values: [{date, source, url}], note}`: dos o más fechas oficiales distintas; con `field: "end"` el evento no lleva `end`, y la app las muestra todas sin elegir).
 
 **`generatedAt` (obligatorio, estricto).** Debe existir, ser texto no vacío y tener exactamente la forma ISO 8601 en UTC `AAAA-MM-DDTHH:mm:ssZ`, con milisegundos opcionales de 3 dígitos `AAAA-MM-DDTHH:mm:ss.sssZ`. Ejemplos válidos: `2026-12-16T20:31:37Z`, `2026-12-16T20:31:37.250Z`. Además de la forma se comprueba que fecha y hora existan de verdad (día real del calendario incluido el 29 de febrero bisiesto; hora 00–23, minuto y segundo 00–59); no se usa `Date.parse()`, que acepta textos ambiguos. Se rechazan, entre otros: campo ausente, `null`, texto vacío, `2026-12-16`, `2026-12-16 20:31:37`, `2026-12-16T20:31:37` (sin zona), `+00:00` en lugar de `Z`, `16/12/2026`, `2026-02-30T20:31:37Z`, `2026-12-16T25:30:00Z`, `24:00:00`, espacios sobrantes y valores que no son texto.
 
@@ -117,7 +118,7 @@ El proveedor solo necesita **una URL estable que devuelva el JSON de arriba**. S
 2. Una Firebase Function HTTP que lea Firestore y devuelva el mismo JSON (con CORS).
 3. Un proceso aparte que extraiga el PDF oficial, lo revise y publique el JSON (esa extracción automática **no** está implementada aquí).
 
-Esto ya está resuelto con la opción 3: un flujo de GitHub Actions extrae la página oficial una vez al día y publica el JSON en una dirección estable (`CALENDARIO-FUENTE-CENTRAL.md` §9). Sin cuentas, sin backend en la app y sin cambiar el calendario personal.
+Esto ya está resuelto con la opción 1: el propietario prepara el calendario a mano con `scripts/calendario/gestionar.py` y GitHub Pages lo sirve (`CALENDARIO-ACTUALIZACION-MANUAL.md`, `FASE17-CALENDARIO.md`). El flujo de extracción de `CALENDARIO-FUENTE-CENTRAL.md` §9 está desactivado. Sin cuentas, sin backend en la app y sin cambiar el calendario personal.
 
 ## 5b. Posibles coincidencias (sin fusionar)
 

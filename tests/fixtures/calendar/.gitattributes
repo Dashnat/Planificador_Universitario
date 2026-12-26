@@ -1,0 +1,2 @@
+# Las capturas se comprueban por su huella: al clonar no se pueden convertir sus saltos de línea (Windows, autocrlf).
+*.html -text
